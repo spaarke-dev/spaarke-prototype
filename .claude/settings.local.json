@@ -10,7 +10,14 @@
       "Bash(npm install:*)",
       "Bash(npm run build:*)",
       "Bash(timeout 10 npm run dev:*)",
-      "Bash(git add:*)"
+      "Bash(git add:*)",
+      "Bash(git commit -m \"$\\(cat <<''EOF''\nfeat: Initialize Spaarke UX Prototype with Fluent UI v9\n\nCreate a UX sandbox for designing and testing Spaarke application patterns.\n\n- Set up Vite + React + TypeScript project with Fluent UI v9\n- Implement app shell with header, navigation rail, and side pane area\n- Create 5 modules: Matters \\(full\\), Projects, Documents, Budgets, Invoices\n- Build side pane framework with pane manager \\(open, close, switch, stack\\)\n- Add 66/34 two-column layout and record header components\n- Include example Contacts pane and Contact edit dialog\n- Add comprehensive documentation for patterns and development guides\n\n🤖 Generated with [Claude Code]\\(https://claude.com/claude-code\\)\n\nCo-Authored-By: Claude Opus 4.5 <noreply@anthropic.com>\nEOF\n\\)\")",
+      "Bash(git push:*)",
+      "Bash(gh pr create:*)",
+      "Bash(gh auth:*)",
+      "Bash(gh repo view:*)",
+      "Bash(gh repo edit:*)",
+      "Bash(git branch:*)"
     ]
   }
 }
