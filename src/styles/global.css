@@ -1,0 +1,86 @@
+/* Global styles for Spaarke UX Prototype */
+/* Minimal styling - rely on Fluent UI v9 tokens */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+}
+
+body {
+  font-family: var(--fontFamilyBase);
+  background-color: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
+}
+
+/* App shell layout */
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.app-header {
+  height: 48px;
+  flex-shrink: 0;
+}
+
+.app-body {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+.nav-rail {
+  width: 48px;
+  flex-shrink: 0;
+}
+
+.main-content {
+  flex: 1;
+  overflow: auto;
+}
+
+.side-pane-container {
+  display: flex;
+  flex-shrink: 0;
+}
+
+/* 66/34 Layout */
+.two-column-layout {
+  display: flex;
+  gap: 16px;
+  padding: 16px;
+  height: 100%;
+}
+
+.primary-column {
+  flex: 2;
+  min-width: 0;
+}
+
+.secondary-column {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Side pane rail */
+.pane-rail {
+  width: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+}
+
+.pane-content {
+  width: 360px;
+  border-left: 1px solid var(--colorNeutralStroke1);
+}
