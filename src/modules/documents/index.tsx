@@ -1,6 +1,7 @@
-import React from 'react';
+import { Routes, Route } from 'react-router-dom';
 import { makeStyles, tokens, Text, Card, Button } from '@fluentui/react-components';
 import { Add24Regular } from '@fluentui/react-icons';
+import { DocumentDetail } from './DocumentDetail';
 
 const useStyles = makeStyles({
   container: {
@@ -22,7 +23,7 @@ const useStyles = makeStyles({
   },
 });
 
-export function DocumentsModule() {
+function DocumentsList() {
   const styles = useStyles();
 
   return (
@@ -45,3 +46,15 @@ export function DocumentsModule() {
     </div>
   );
 }
+
+export function DocumentsModule() {
+  return (
+    <Routes>
+      <Route index element={<DocumentsList />} />
+      <Route path=":id" element={<DocumentDetail />} />
+    </Routes>
+  );
+}
+
+export { DocumentDetail } from './DocumentDetail';
+export { FileUploadPanel } from './FileUploadPanel';

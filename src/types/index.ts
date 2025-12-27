@@ -37,12 +37,21 @@ export interface Contact {
 
 export interface Matter {
   id: string;
+  matterNumber: string;
+  matterTitle: string;
   name: string;
+  description: string;
   clientName: string;
+  clientId: string;
   status: 'active' | 'pending' | 'closed';
   practiceArea: string;
   responsibleAttorney: string;
+  attorney2: string;
   openDate: string;
+  createdOn: string;
+  modifiedBy: string;
+  modifiedOn: string;
+  owner: string;
 }
 
 export interface Project {
@@ -57,11 +66,25 @@ export interface Project {
 export interface Document {
   id: string;
   name: string;
-  type: string;
+  status: 'Active' | 'Draft' | 'Final';
+  versionTag?: string;
   matterId: string;
-  createdDate: string;
+  createdOn: string;
   modifiedDate: string;
   author: string;
+}
+
+export interface Email {
+  id: string;
+  subject: string;
+  from: string;
+  to: string;
+  regarding: string;
+  regardingId?: string;
+  priority: 'Low' | 'Normal' | 'High';
+  statusReason: 'Draft' | 'Sent' | 'Received' | 'Pending Send';
+  modifiedOn: string;
+  matterId: string;
 }
 
 export interface Budget {
@@ -79,4 +102,14 @@ export interface Invoice {
   status: 'draft' | 'sent' | 'paid' | 'overdue';
   dueDate: string;
   invoiceNumber: string;
+}
+
+export interface Account {
+  id: string;
+  name: string;
+  mainPhone: string;
+  city: string;
+  primaryContact: string;
+  primaryContactEmail: string;
+  status: 'active' | 'inactive';
 }

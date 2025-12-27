@@ -1,13 +1,13 @@
-import type { Contact } from '@/types';
+import type { Contact, Account } from '@/types';
 
 export const mockContacts: Contact[] = [
   {
     id: 'contact-1',
-    name: 'Sarah Johnson',
-    email: 'sarah.johnson@acmecorp.com',
+    name: 'Jonathan Smith',
+    email: 'jonathan.smith@spaarke.com',
     phone: '+1 (555) 123-4567',
-    role: 'General Counsel',
-    company: 'Acme Corporation',
+    role: 'Attorney',
+    company: 'Spaarke Inc',
   },
   {
     id: 'contact-2',
@@ -32,5 +32,35 @@ export const mockContacts: Contact[] = [
     phone: '+1 (555) 456-7890',
     role: 'Partner',
     company: 'Wilson & Associates',
+  },
+];
+
+export const mockAccounts: Account[] = [
+  {
+    id: 'account-1',
+    name: 'Spaarke Inc',
+    mainPhone: '+1 (555) 100-0001',
+    city: 'San Francisco',
+    primaryContact: 'Jonathan Smith',
+    primaryContactEmail: 'jonathan.smith@spaarke.com',
+    status: 'active',
+  },
+  {
+    id: 'account-2',
+    name: 'TechStartup Inc.',
+    mainPhone: '+1 (555) 200-0002',
+    city: 'Austin',
+    primaryContact: 'Michael Chen',
+    primaryContactEmail: 'mchen@techstartup.io',
+    status: 'active',
+  },
+  {
+    id: 'account-3',
+    name: 'Global Finance Ltd.',
+    mainPhone: '+1 (555) 300-0003',
+    city: 'New York',
+    primaryContact: 'Emily Rodriguez',
+    primaryContactEmail: 'emily.r@globalfinance.com',
+    status: 'active',
   },
 ];

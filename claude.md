@@ -53,6 +53,34 @@ This repository is a **UX sandbox and visual contract** for the Spaarke applicat
 
 ---
 
+## Dark Mode Compatibility (Required)
+
+All components must be dark mode compatible. This is a **strict requirement**.
+
+### Rules
+
+1. **Use Fluent UI tokens for all colors** — never hardcode hex/rgb values
+2. **Use semantic tokens** — e.g., `tokens.colorNeutralBackground1` not `tokens.colorWhite`
+3. **Icons from `@fluentui/react-icons`** — they automatically adapt to theme
+4. **Test in both modes** — toggle via header overflow menu → Dark Mode
+5. **Images and logos** — provide dark-mode variants or use transparent backgrounds
+
+### Theme System
+
+- Theme is managed via `ThemeContext` in `/src/app/ThemeContext.tsx`
+- Use `useTheme()` hook to access: `{ mode, theme, toggleTheme, setTheme }`
+- Theme persists to localStorage and respects system preference on first load
+
+### Definition of Done (Dark Mode)
+
+- [ ] Component uses Fluent tokens for all colors
+- [ ] No hardcoded colors in styles
+- [ ] Tested in light mode
+- [ ] Tested in dark mode
+- [ ] Icons render correctly in both modes
+
+---
+
 ## Accessibility Baseline
 
 - All inputs must have labels
@@ -107,3 +135,36 @@ For long-form guides and checklists, see `/docs/`:
 | [patterns.md](docs/patterns.md) | Pattern catalog (human-readable) |
 | [ux-pattern-checklist.md](docs/ux-pattern-checklist.md) | Checklist for new patterns |
 | [ui-standards.md](docs/ui-standards.md) | Visual and component standards |
+
+---
+
+## Experiments Policy
+
+All new UX work starts as an **experiment** under `/projects/`. This keeps the canonical `/src` prototype stable.
+
+### Rules
+
+1. **Experiments live in `/projects/<YYYY-MM-feature-name>/`** — not in `/src`
+2. **Canonical `/src` stays stable** — experiments do not modify canonical pages
+3. **Only allowed canonical changes for experiments:**
+   - Adding experiment imports to `/src/experiments/registry.ts`
+   - Promotion work once an experiment is approved
+4. **Experiments Hub is in System nav group** — accessible via NavRail → System → Experiments
+5. **Use Fluent UI v9 only** — no new dependencies for experiments
+
+### Creating Experiments
+
+See `/projects/README.md` for full instructions. Quick steps:
+
+1. Create folder: `/projects/YYYY-MM-feature-name/`
+2. Add `src/index.ts` exporting `ExperimentDefinition`
+3. Register in `/src/experiments/registry.ts`
+4. View at `http://localhost:5173/__experiments`
+
+### Promotion Workflow
+
+When approved:
+1. Extract patterns to `/src/components/ui/` or `/src/layouts/`
+2. Document in `/docs/patterns.md` and `/.claude/patterns/`
+3. Add screenshots to `/docs/screenshots/`
+4. Archive experiment (set status to `Archived` or delete folder)

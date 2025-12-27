@@ -1,0 +1,40 @@
+import type { Email } from '@/types';
+
+export const mockEmails: Email[] = [
+  {
+    id: 'email-1',
+    subject: 'RE: Test CRM:0100001',
+    from: 'Ralph Schroeder',
+    to: 'Ralph Schroeder',
+    regarding: 'Spaarke Inc',
+    regardingId: 'account-1',
+    priority: 'Normal',
+    statusReason: 'Draft',
+    modifiedOn: '12/27/2025 2:42 PM',
+    matterId: 'matter-1',
+  },
+  {
+    id: 'email-2',
+    subject: 'Matter Status Update - Q4 Review',
+    from: 'Jonathan Smith',
+    to: 'Ralph Schroeder',
+    regarding: 'TechStartup Inc.',
+    regardingId: 'account-2',
+    priority: 'High',
+    statusReason: 'Sent',
+    modifiedOn: '12/26/2025 3:15 PM',
+    matterId: 'matter-1',
+  },
+  {
+    id: 'email-3',
+    subject: 'Document Review Request',
+    from: 'Emily Rodriguez',
+    to: 'Jonathan Smith',
+    regarding: 'Global Finance Ltd.',
+    regardingId: 'account-3',
+    priority: 'Normal',
+    statusReason: 'Received',
+    modifiedOn: '12/25/2025 10:30 AM',
+    matterId: 'matter-2',
+  },
+];

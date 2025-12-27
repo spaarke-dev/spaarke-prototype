@@ -12,6 +12,7 @@ import { ProjectsModule } from '@/modules/projects';
 import { DocumentsModule } from '@/modules/documents';
 import { BudgetsModule } from '@/modules/budgets';
 import { InvoicesModule } from '@/modules/invoices';
+import { ExperimentsHubPage } from '@/experiments/ExperimentsHubPage';
 
 const useStyles = makeStyles({
   shell: {
@@ -51,6 +52,8 @@ function App() {
                 <Route path="/documents/*" element={<DocumentsModule />} />
                 <Route path="/budgets/*" element={<BudgetsModule />} />
                 <Route path="/invoices/*" element={<InvoicesModule />} />
+                {/* Experiments Hub - NOT in nav rail, access via /__experiments */}
+                <Route path="/__experiments" element={<ExperimentsHubPage />} />
               </Routes>
             </main>
             <SidePaneArea />

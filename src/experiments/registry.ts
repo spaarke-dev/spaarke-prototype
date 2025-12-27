@@ -1,0 +1,30 @@
+import type { ExperimentDefinition } from './contracts';
+
+/**
+ * Experiment Registry
+ *
+ * This file contains explicit imports of all active experiments.
+ *
+ * To add a new experiment:
+ * 1. Create your experiment under /projects/<experiment-name>/src/
+ * 2. Export an ExperimentDefinition from /projects/<experiment-name>/src/index.ts
+ * 3. Import it here and add to the experiments array
+ *
+ * Example:
+ * ```ts
+ * import multiStepDialog from '../../projects/2025-12-multi-step-dialog/src';
+ * export const experiments: ExperimentDefinition[] = [multiStepDialog];
+ * ```
+ *
+ * To remove/archive an experiment:
+ * 1. Remove the import and array entry below
+ * 2. Update the experiment's status to 'Archived' (or delete the folder)
+ */
+
+// Import experiments here:
+import multiStepDialog from '../../projects/2025-12-multi-step-dialog/src';
+
+export const experiments: ExperimentDefinition[] = [
+  // Add imported experiments here:
+  multiStepDialog,
+];

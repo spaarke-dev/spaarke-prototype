@@ -1,110 +1,298 @@
-import type { JSX } from 'react';
-
+import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   makeStyles,
   tokens,
-  Tooltip,
   Button,
+  Text,
+  Menu,
+  MenuTrigger,
+  MenuList,
+  MenuItem,
+  MenuPopover,
+  mergeClasses,
 } from '@fluentui/react-components';
 import {
-  Briefcase24Regular,
-  Briefcase24Filled,
-  ClipboardTask24Regular,
-  ClipboardTask24Filled,
-  Document24Regular,
-  Document24Filled,
-  Money24Regular,
-  Money24Filled,
-  Receipt24Regular,
-  Receipt24Filled,
+  Navigation20Regular,
+  Home20Regular,
+  Home20Filled,
+  Briefcase20Regular,
+  Briefcase20Filled,
+  ClipboardTask20Regular,
+  ClipboardTask20Filled,
+  Receipt20Regular,
+  Receipt20Filled,
+  CalendarLtr20Regular,
+  CalendarLtr20Filled,
+  DataTrending20Regular,
+  DataTrending20Filled,
+  Document20Regular,
+  Document20Filled,
+  Mail20Regular,
+  Mail20Filled,
+  Building20Regular,
+  Building20Filled,
+  People20Regular,
+  People20Filled,
+  PeopleTeam20Regular,
+  PeopleTeam20Filled,
+  ChevronDown20Regular,
+  Beaker20Regular,
+  Beaker20Filled,
 } from '@fluentui/react-icons';
-import type { NavItem } from '@/types';
+
+interface NavItemConfig {
+  id: string;
+  label: string;
+  icon: React.ReactNode;
+  activeIcon: React.ReactNode;
+  path: string;
+}
+
+interface NavGroup {
+  label: string;
+  items: NavItemConfig[];
+}
 
 const useStyles = makeStyles({
-  rail: {
+  nav: {
     display: 'flex',
     flexDirection: 'column',
-    alignItems: 'center',
-    paddingTop: tokens.spacingVerticalM,
-    paddingBottom: tokens.spacingVerticalM,
-    gap: tokens.spacingVerticalS,
     backgroundColor: tokens.colorNeutralBackground2,
     borderRight: `1px solid ${tokens.colorNeutralStroke1}`,
+    height: '100%',
+    overflow: 'hidden',
+    transition: 'width 0.2s ease',
   },
-  navButton: {
-    minWidth: '40px',
-    width: '40px',
-    height: '40px',
+  navCollapsed: {
+    width: '48px',
   },
-  activeButton: {
-    backgroundColor: tokens.colorBrandBackground2,
+  navExpanded: {
+    width: '200px',
+  },
+  toggleButton: {
+    margin: tokens.spacingVerticalS,
+    marginLeft: tokens.spacingHorizontalS,
+    minWidth: '32px',
+    height: '32px',
+  },
+  scrollContainer: {
+    flex: 1,
+    overflowY: 'auto',
+    overflowX: 'hidden',
+  },
+  navGroup: {
+    marginBottom: tokens.spacingVerticalS,
+  },
+  groupLabel: {
+    padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalM}`,
+    color: tokens.colorNeutralForeground3,
+    fontSize: tokens.fontSizeBase200,
+    fontWeight: tokens.fontWeightSemibold,
+    textTransform: 'uppercase',
+  },
+  navItem: {
+    display: 'flex',
+    alignItems: 'center',
+    width: '100%',
+    minHeight: '36px',
+    padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalM}`,
+    border: 'none',
+    backgroundColor: 'transparent',
+    cursor: 'pointer',
+    gap: tokens.spacingHorizontalS,
+    color: tokens.colorNeutralForeground1,
+    ':hover': {
+      backgroundColor: tokens.colorNeutralBackground1Hover,
+    },
+  },
+  navItemActive: {
+    backgroundColor: tokens.colorNeutralBackground1Selected,
+    borderLeft: `3px solid ${tokens.colorBrandForeground1}`,
+    paddingLeft: `calc(${tokens.spacingHorizontalM} - 3px)`,
+  },
+  navItemCollapsed: {
+    justifyContent: 'center',
+    padding: tokens.spacingVerticalXS,
+  },
+  navItemIcon: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  navItemLabel: {
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+  areaSwitcher: {
+    marginTop: 'auto',
+    borderTop: `1px solid ${tokens.colorNeutralStroke1}`,
+    padding: tokens.spacingVerticalS,
+  },
+  areaButton: {
+    width: '100%',
+    justifyContent: 'space-between',
+  },
+  areaButtonCollapsed: {
+    minWidth: '32px',
+    justifyContent: 'center',
+  },
+  areaIndicator: {
+    width: '24px',
+    height: '24px',
+    borderRadius: tokens.borderRadiusSmall,
+    backgroundColor: tokens.colorBrandBackground,
+    color: tokens.colorNeutralForegroundOnBrand,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontSize: tokens.fontSizeBase200,
+    fontWeight: tokens.fontWeightSemibold,
   },
 });
 
-const navItems: NavItem[] = [
-  {
-    id: 'matters',
-    label: 'Matters',
-    icon: <Briefcase24Regular />,
-    path: '/matters',
-  },
-  {
-    id: 'projects',
-    label: 'Projects',
-    icon: <ClipboardTask24Regular />,
-    path: '/projects',
-  },
-  {
-    id: 'documents',
-    label: 'Documents',
-    icon: <Document24Regular />,
-    path: '/documents',
-  },
-  {
-    id: 'budgets',
-    label: 'Budgets',
-    icon: <Money24Regular />,
-    path: '/budgets',
-  },
-  {
-    id: 'invoices',
-    label: 'Invoices',
-    icon: <Receipt24Regular />,
-    path: '/invoices',
-  },
-];
-
-const activeIcons: Record<string, JSX.Element> = {
-  matters: <Briefcase24Filled />,
-  projects: <ClipboardTask24Filled />,
-  documents: <Document24Filled />,
-  budgets: <Money24Filled />,
-  invoices: <Receipt24Filled />,
+const mattersGroup: NavGroup = {
+  label: 'Matters',
+  items: [
+    { id: 'projects', label: 'Projects', icon: <ClipboardTask20Regular />, activeIcon: <ClipboardTask20Filled />, path: '/projects' },
+    { id: 'matters', label: 'Matters', icon: <Briefcase20Regular />, activeIcon: <Briefcase20Filled />, path: '/matters' },
+    { id: 'invoices', label: 'Invoices', icon: <Receipt20Regular />, activeIcon: <Receipt20Filled />, path: '/invoices' },
+    { id: 'events', label: 'Events', icon: <CalendarLtr20Regular />, activeIcon: <CalendarLtr20Filled />, path: '/events' },
+    { id: 'analyses', label: 'Analyses', icon: <DataTrending20Regular />, activeIcon: <DataTrending20Filled />, path: '/analyses' },
+  ],
 };
+
+const filesGroup: NavGroup = {
+  label: 'Files',
+  items: [
+    { id: 'documents', label: 'Documents', icon: <Document20Regular />, activeIcon: <Document20Filled />, path: '/documents' },
+    { id: 'emails', label: 'Email Messages', icon: <Mail20Regular />, activeIcon: <Mail20Filled />, path: '/emails' },
+  ],
+};
+
+const contactsGroup: NavGroup = {
+  label: 'Contacts',
+  items: [
+    { id: 'accounts', label: 'Accounts', icon: <Building20Regular />, activeIcon: <Building20Filled />, path: '/accounts' },
+    { id: 'contacts', label: 'Contacts', icon: <People20Regular />, activeIcon: <People20Filled />, path: '/contacts' },
+    { id: 'teams', label: 'Teams', icon: <PeopleTeam20Regular />, activeIcon: <PeopleTeam20Filled />, path: '/teams' },
+  ],
+};
+
+const systemGroup: NavGroup = {
+  label: 'System',
+  items: [
+    { id: 'experiments', label: 'Experiments', icon: <Beaker20Regular />, activeIcon: <Beaker20Filled />, path: '/__experiments' },
+  ],
+};
+
+const homeItem: NavItemConfig = {
+  id: 'home',
+  label: 'Home',
+  icon: <Home20Regular />,
+  activeIcon: <Home20Filled />,
+  path: '/',
+};
+
+const navGroups: NavGroup[] = [mattersGroup, filesGroup, contactsGroup, systemGroup];
 
 export function NavRail() {
   const styles = useStyles();
   const navigate = useNavigate();
   const location = useLocation();
+  const [isExpanded, setIsExpanded] = useState(true);
+  const [currentArea, setCurrentArea] = useState('MATTERS');
 
-  const isActive = (path: string) => location.pathname.startsWith(path);
+  const isActive = (path: string) => {
+    if (path === '/') {
+      return location.pathname === '/';
+    }
+    return location.pathname.startsWith(path);
+  };
+
+  const renderNavItem = (item: NavItemConfig) => {
+    const active = isActive(item.path);
+    return (
+      <button
+        key={item.id}
+        className={mergeClasses(
+          styles.navItem,
+          active && styles.navItemActive,
+          !isExpanded && styles.navItemCollapsed
+        )}
+        onClick={() => navigate(item.path)}
+        title={!isExpanded ? item.label : undefined}
+      >
+        <span className={styles.navItemIcon}>
+          {active ? item.activeIcon : item.icon}
+        </span>
+        {isExpanded && (
+          <Text className={styles.navItemLabel} size={300}>
+            {item.label}
+          </Text>
+        )}
+      </button>
+    );
+  };
 
   return (
-    <nav className={styles.rail}>
-      {navItems.map((item) => {
-        const active = isActive(item.path);
-        return (
-          <Tooltip key={item.id} content={item.label} relationship="label" positioning="after">
+    <nav className={mergeClasses(styles.nav, isExpanded ? styles.navExpanded : styles.navCollapsed)}>
+      {/* Toggle button */}
+      <Button
+        className={styles.toggleButton}
+        appearance="subtle"
+        icon={<Navigation20Regular />}
+        onClick={() => setIsExpanded(!isExpanded)}
+        title={isExpanded ? 'Collapse navigation' : 'Expand navigation'}
+      />
+
+      {/* Scrollable nav content */}
+      <div className={styles.scrollContainer}>
+        {/* Home */}
+        {renderNavItem(homeItem)}
+
+        {/* Nav groups */}
+        {navGroups.map((group) => (
+          <div key={group.label} className={styles.navGroup}>
+            {isExpanded && (
+              <Text className={styles.groupLabel}>{group.label}</Text>
+            )}
+            {group.items.map(renderNavItem)}
+          </div>
+        ))}
+      </div>
+
+      {/* Area switcher */}
+      <div className={styles.areaSwitcher}>
+        <Menu>
+          <MenuTrigger disableButtonEnhancement>
             <Button
-              className={`${styles.navButton} ${active ? styles.activeButton : ''}`}
+              className={mergeClasses(
+                styles.areaButton,
+                !isExpanded && styles.areaButtonCollapsed
+              )}
               appearance="subtle"
-              icon={active ? activeIcons[item.id] : item.icon}
-              onClick={() => navigate(item.path)}
-            />
-          </Tooltip>
-        );
-      })}
+              icon={<span className={styles.areaIndicator}>M</span>}
+            >
+              {isExpanded && (
+                <>
+                  <Text weight="semibold" size={200}>{currentArea}</Text>
+                  <ChevronDown20Regular />
+                </>
+              )}
+            </Button>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItem onClick={() => setCurrentArea('MATTERS')}>MATTERS</MenuItem>
+              <MenuItem onClick={() => setCurrentArea('ADMIN')}>ADMIN</MenuItem>
+              <MenuItem onClick={() => setCurrentArea('SETUP')}>SETUP</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+      </div>
     </nav>
   );
 }
