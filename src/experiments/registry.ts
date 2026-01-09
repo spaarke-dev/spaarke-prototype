@@ -23,8 +23,10 @@ import type { ExperimentDefinition } from './contracts';
 
 // Import experiments here:
 import multiStepDialog from '../../projects/2025-12-multi-step-dialog/src';
+import nodePlaybookBuilder from '../../projects/2025-01-node-playbook-builder/src';
 
 export const experiments: ExperimentDefinition[] = [
   // Add imported experiments here:
   multiStepDialog,
+  nodePlaybookBuilder,
 ];
