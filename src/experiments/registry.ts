@@ -24,9 +24,13 @@ import type { ExperimentDefinition } from './contracts';
 // Import experiments here:
 import multiStepDialog from '../../projects/2025-12-multi-step-dialog/src';
 import nodePlaybookBuilder from '../../projects/2025-01-node-playbook-builder/src';
+import universalQuickCreateV3 from '../../projects/2025-01-universal-quick-create-v3/src';
+import corporateLegalHome from '../../projects/2025-01-corporate-legal-home/src';
 
 export const experiments: ExperimentDefinition[] = [
   // Add imported experiments here:
   multiStepDialog,
   nodePlaybookBuilder,
+  universalQuickCreateV3,
+  corporateLegalHome,
 ];
