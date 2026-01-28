@@ -20,7 +20,9 @@ import {
   Calendar24Regular,
   DataBarVertical24Regular,
   Sparkle24Regular,
+  ArrowUpload24Regular,
 } from '@fluentui/react-icons';
+import { usePaneManager } from '../../../src/app/PaneContext';
 import { QuickActionsSection } from './components/QuickActionsSection';
 import { ActionableMetrics } from './components/ActionableMetrics';
 import { ActionRequiredSection } from './components/ActionRequiredSection';
@@ -33,6 +35,7 @@ import { NotificationPanel } from './components/NotificationPanel';
 import { MyMattersDataGrid } from './components/MyMattersDataGrid';
 import { ProjectsDataGrid } from './components/ProjectsDataGrid';
 import { DashboardsTab } from './components/DashboardsTab';
+import { UploadDocumentPane } from './components/UploadDocumentPane';
 import { mockMatters, mockProjects, mockActionItems, mockActivities, mockCriticalDates } from './data/mockData';
 import type { Matter, Project, ActionItem, CriticalDate } from './types';
 
@@ -217,6 +220,7 @@ type TabValue = 'overview' | 'matters' | 'projects' | 'actions' | 'calendar' | '
  */
 export const TabNavigationVariant: React.FC = () => {
   const styles = useStyles();
+  const { openPane } = usePaneManager();
   const [selectedTab, setSelectedTab] = useState<TabValue>('overview');
   const [isNotificationPanelOpen, setIsNotificationPanelOpen] = useState(false);
 
@@ -249,7 +253,12 @@ export const TabNavigationVariant: React.FC = () => {
   };
 
   const handleUploadDocument = () => {
-    console.log('Upload Document clicked');
+    openPane({
+      id: 'upload-document',
+      title: '',
+      icon: <ArrowUpload24Regular />,
+      component: UploadDocumentPane,
+    });
   };
 
   const handleUploadInvoice = () => {

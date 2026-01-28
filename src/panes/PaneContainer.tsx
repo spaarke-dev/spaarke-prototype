@@ -51,17 +51,21 @@ export function PaneContainer() {
 
   return (
     <div className={styles.container}>
-      <div className={styles.header}>
-        <Text className={styles.title} size={400}>
-          {activePaneData.title}
-        </Text>
-        <Button
-          appearance="subtle"
-          icon={<Dismiss24Regular />}
-          onClick={() => closePane(activePaneData.id)}
-        />
-      </div>
-      <Divider />
+      {activePaneData.title && (
+        <>
+          <div className={styles.header}>
+            <Text className={styles.title} size={400}>
+              {activePaneData.title}
+            </Text>
+            <Button
+              appearance="subtle"
+              icon={<Dismiss24Regular />}
+              onClick={() => closePane(activePaneData.id)}
+            />
+          </div>
+          <Divider />
+        </>
+      )}
       <div className={styles.content}>
         <PaneComponent
           onClose={() => closePane(activePaneData.id)}

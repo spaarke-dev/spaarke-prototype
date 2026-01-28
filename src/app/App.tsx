@@ -13,6 +13,7 @@ import { DocumentsModule } from '@/modules/documents';
 import { BudgetsModule } from '@/modules/budgets';
 import { InvoicesModule } from '@/modules/invoices';
 import { ExperimentsHubPage } from '@/experiments/ExperimentsHubPage';
+import { TabNavigationVariant } from '../../projects/2025-01-corporate-legal-home/src/TabNavigationVariant';
 
 const useStyles = makeStyles({
   shell: {
@@ -46,7 +47,7 @@ function App() {
             <NavRail />
             <main className={styles.main}>
               <Routes>
-                <Route path="/" element={<Navigate to="/matters" replace />} />
+                <Route path="/" element={<TabNavigationVariant />} />
                 <Route path="/matters/*" element={<MattersModule />} />
                 <Route path="/projects/*" element={<ProjectsModule />} />
                 <Route path="/documents/*" element={<DocumentsModule />} />
