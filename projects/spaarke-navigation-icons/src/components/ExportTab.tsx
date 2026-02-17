@@ -27,94 +27,17 @@ import {
   ArrowExportRegular,
   DocumentRegular,
   LinkRegular,
-  Home20Regular,
-  Briefcase20Regular,
-  ClipboardTask20Regular,
-  Receipt20Regular,
-  CalendarLtr20Regular,
-  DataTrending20Regular,
-  Document20Regular,
-  Mail20Regular,
-  Building20Regular,
-  People20Regular,
-  PeopleTeam20Regular,
-  PersonAccounts20Regular,
-  Book20Regular,
-  Gauge20Regular,
-  Wrench20Regular,
-  Cube20Regular,
-  TableEdit20Regular,
-  Flow20Regular,
-  TaskListSquareLtr20Regular,
-  CalendarPerson20Regular,
-  Note20Regular,
-  Add20Regular,
-  Edit20Regular,
-  Dismiss20Regular,
-  ArrowLeft20Regular,
-  MoreHorizontal20Regular,
-  Search20Regular,
-  Settings20Regular,
-  QuestionCircle20Regular,
-  Call20Regular,
-  Navigation20Regular,
-  Warning20Regular,
-  Delete20Regular,
-  Save20Regular,
-  Filter20Regular,
-  ArrowSort20Regular,
-  ArrowExportLtr20Regular,
-  Print20Regular,
-  Share20Regular,
-  Attach20Regular,
-  PersonAdd20Regular,
-  Link20Regular,
-  Sparkle20Regular,
-  Play20Regular,
-  Circle20Regular,
-  DismissCircle20Regular,
-  Clock20Regular,
-  ErrorCircle20Regular,
-  CheckmarkCircle20Regular,
-  ClockAlarm20Regular,
-  Drafts20Regular,
-  ArrowSync20Regular,
-  BrainCircuit20Regular,
-  SearchSparkle20Regular,
-  DocumentSearch20Regular,
-  BookAdd20Regular,
-  Grid20Regular,
-  ArrowClockwise20Regular,
-  DesktopArrowRight20Regular,
-  Globe20Regular,
-  PeopleSync20Regular,
-  CircleHalfFill20Regular,
-  WeatherMoon20Regular,
-  WeatherSunny20Regular,
-  PaintBrush20Regular,
-  FlashPlay20Regular,
-  Lightbulb20Regular,
-  BookOpen20Regular,
-  Toolbox20Regular,
-  ClipboardDataBar20Regular,
-  Tag20Regular,
-  ShieldLock20Regular,
-  BookTemplate20Regular,
-  Database20Regular,
-  ChartMultiple20Regular,
-  CalendarStar20Regular,
-  Collections20Regular,
-  ArrowsBidirectional20Regular,
-  BranchFork20Regular,
-  DocumentBulletList20Regular,
-  DataBarVertical20Regular,
-  DataPie20Regular,
+  ArrowDownloadRegular,
+  ArrowResetRegular,
 } from '@fluentui/react-icons';
-import { dataverseMappings } from '../data/dataverse-mappings';
-import type { IconRequirement, RequirementStatus } from '../data/types';
+import { iconThumbnailMap } from '../data/icon-thumbnail-map';
+import type { IconRequirement, DataverseMapping, RequirementStatus } from '../data/types';
 
 interface ExportTabProps {
   requirements: IconRequirement[];
+  mappings: DataverseMapping[];
+  onDownloadManifest: () => void;
+  onResetStatuses: () => void;
 }
 
 type SubTab = 'mappings' | 'webresources' | 'sitemap';
@@ -131,92 +54,6 @@ const statusLabelMap: Record<RequirementStatus, string> = {
   Approved: 'Approved',
   Deployed: 'Deployed',
   Rejected: 'Rejected',
-};
-
-/** Map currentIcon names to their 20px React components for live thumbnail */
-const iconThumbnailMap: Record<string, React.ReactElement> = {
-  'Home20Regular': <Home20Regular />,
-  'Briefcase20Regular': <Briefcase20Regular />,
-  'ClipboardTask20Regular': <ClipboardTask20Regular />,
-  'Receipt20Regular': <Receipt20Regular />,
-  'CalendarLtr20Regular': <CalendarLtr20Regular />,
-  'DataTrending20Regular': <DataTrending20Regular />,
-  'Document20Regular': <Document20Regular />,
-  'Mail20Regular': <Mail20Regular />,
-  'Building20Regular': <Building20Regular />,
-  'People20Regular': <People20Regular />,
-  'PeopleTeam20Regular': <PeopleTeam20Regular />,
-  'PersonAccounts20Regular': <PersonAccounts20Regular />,
-  'Book20Regular': <Book20Regular />,
-  'Gauge20Regular': <Gauge20Regular />,
-  'Wrench20Regular': <Wrench20Regular />,
-  'Cube20Regular': <Cube20Regular />,
-  'TableEdit20Regular': <TableEdit20Regular />,
-  'Flow20Regular': <Flow20Regular />,
-  'TaskListSquareLtr20Regular': <TaskListSquareLtr20Regular />,
-  'CalendarPerson20Regular': <CalendarPerson20Regular />,
-  'Note20Regular': <Note20Regular />,
-  'Add20Regular': <Add20Regular />,
-  'Edit20Regular': <Edit20Regular />,
-  'Dismiss20Regular': <Dismiss20Regular />,
-  'ArrowLeft20Regular': <ArrowLeft20Regular />,
-  'MoreHorizontal20Regular': <MoreHorizontal20Regular />,
-  'Search20Regular': <Search20Regular />,
-  'Settings20Regular': <Settings20Regular />,
-  'QuestionCircle20Regular': <QuestionCircle20Regular />,
-  'Call20Regular': <Call20Regular />,
-  'Navigation20Regular': <Navigation20Regular />,
-  'Warning20Regular': <Warning20Regular />,
-  'Delete20Regular': <Delete20Regular />,
-  'Save20Regular': <Save20Regular />,
-  'Filter20Regular': <Filter20Regular />,
-  'ArrowSort20Regular': <ArrowSort20Regular />,
-  'ArrowExportLtr20Regular': <ArrowExportLtr20Regular />,
-  'Print20Regular': <Print20Regular />,
-  'Share20Regular': <Share20Regular />,
-  'Attach20Regular': <Attach20Regular />,
-  'PersonAdd20Regular': <PersonAdd20Regular />,
-  'Link20Regular': <Link20Regular />,
-  'Sparkle20Regular': <Sparkle20Regular />,
-  'Play20Regular': <Play20Regular />,
-  'Circle20Regular': <Circle20Regular />,
-  'DismissCircle20Regular': <DismissCircle20Regular />,
-  'Clock20Regular': <Clock20Regular />,
-  'ErrorCircle20Regular': <ErrorCircle20Regular />,
-  'CheckmarkCircle20Regular': <CheckmarkCircle20Regular />,
-  'ClockAlarm20Regular': <ClockAlarm20Regular />,
-  'Drafts20Regular': <Drafts20Regular />,
-  'ArrowSync20Regular': <ArrowSync20Regular />,
-  'BrainCircuit20Regular': <BrainCircuit20Regular />,
-  'SearchSparkle20Regular': <SearchSparkle20Regular />,
-  'DocumentSearch20Regular': <DocumentSearch20Regular />,
-  'BookAdd20Regular': <BookAdd20Regular />,
-  'Grid20Regular': <Grid20Regular />,
-  'ArrowClockwise20Regular': <ArrowClockwise20Regular />,
-  'DesktopArrowRight20Regular': <DesktopArrowRight20Regular />,
-  'Globe20Regular': <Globe20Regular />,
-  'PeopleSync20Regular': <PeopleSync20Regular />,
-  'CircleHalfFill20Regular': <CircleHalfFill20Regular />,
-  'WeatherMoon20Regular': <WeatherMoon20Regular />,
-  'WeatherSunny20Regular': <WeatherSunny20Regular />,
-  'PaintBrush20Regular': <PaintBrush20Regular />,
-  'FlashPlay20Regular': <FlashPlay20Regular />,
-  'Lightbulb20Regular': <Lightbulb20Regular />,
-  'BookOpen20Regular': <BookOpen20Regular />,
-  'Toolbox20Regular': <Toolbox20Regular />,
-  'ClipboardDataBar20Regular': <ClipboardDataBar20Regular />,
-  'Tag20Regular': <Tag20Regular />,
-  'ShieldLock20Regular': <ShieldLock20Regular />,
-  'BookTemplate20Regular': <BookTemplate20Regular />,
-  'Database20Regular': <Database20Regular />,
-  'ChartMultiple20Regular': <ChartMultiple20Regular />,
-  'CalendarStar20Regular': <CalendarStar20Regular />,
-  'Collections20Regular': <Collections20Regular />,
-  'ArrowsBidirectional20Regular': <ArrowsBidirectional20Regular />,
-  'BranchFork20Regular': <BranchFork20Regular />,
-  'DocumentBulletList20Regular': <DocumentBulletList20Regular />,
-  'DataBarVertical20Regular': <DataBarVertical20Regular />,
-  'DataPie20Regular': <DataPie20Regular />,
 };
 
 const useStyles = makeStyles({
@@ -292,7 +129,12 @@ const useStyles = makeStyles({
   },
 });
 
-export const ExportTab: React.FC<ExportTabProps> = ({ requirements }) => {
+export const ExportTab: React.FC<ExportTabProps> = ({
+  requirements,
+  mappings,
+  onDownloadManifest,
+  onResetStatuses,
+}) => {
   const styles = useStyles();
   const [subTab, setSubTab] = useState<SubTab>('mappings');
 
@@ -301,20 +143,20 @@ export const ExportTab: React.FC<ExportTabProps> = ({ requirements }) => {
   };
 
   const entityMappings = useMemo(
-    () => dataverseMappings.filter(m => m.usageType === 'entity'),
-    [],
+    () => mappings.filter(m => m.usageType === 'entity'),
+    [mappings],
   );
   const navMappings = useMemo(
-    () => dataverseMappings.filter(m => m.usageType === 'navigation'),
-    [],
+    () => mappings.filter(m => m.usageType === 'navigation'),
+    [mappings],
   );
   const cmdMappings = useMemo(
-    () => dataverseMappings.filter(m => m.usageType === 'command'),
-    [],
+    () => mappings.filter(m => m.usageType === 'command'),
+    [mappings],
   );
   const statusMappings = useMemo(
-    () => dataverseMappings.filter(m => m.usageType === 'status'),
-    [],
+    () => mappings.filter(m => m.usageType === 'status'),
+    [mappings],
   );
 
   const approvedCount = useMemo(
@@ -337,11 +179,11 @@ export const ExportTab: React.FC<ExportTabProps> = ({ requirements }) => {
   // Only include Approved icons in generated XML (not Deployed, not Draft, not Rejected)
   const exportableMappings = useMemo(
     () =>
-      dataverseMappings.filter(m => {
+      mappings.filter(m => {
         const req = requirements.find(r => r.id === m.requirementId);
         return req && req.status === 'Approved';
       }),
-    [requirements],
+    [requirements, mappings],
   );
 
   const exportableEntityMappings = useMemo(
@@ -424,6 +266,27 @@ export const ExportTab: React.FC<ExportTabProps> = ({ requirements }) => {
 
   return (
     <div className={styles.root}>
+      {/* Manifest Actions */}
+      <div className={styles.actionBar}>
+        <Button
+          appearance="primary"
+          icon={<ArrowDownloadRegular />}
+          onClick={onDownloadManifest}
+        >
+          Download Manifest
+        </Button>
+        <Button
+          appearance="subtle"
+          icon={<ArrowResetRegular />}
+          onClick={onResetStatuses}
+        >
+          Reset Cached Statuses
+        </Button>
+        <Caption1 style={{ color: tokens.colorNeutralForeground3 }}>
+          Statuses persist in browser storage. Download manifest to save permanently.
+        </Caption1>
+      </div>
+
       {/* Summary */}
       <div className={styles.summaryRow}>
         <Card className={styles.summaryCard}>
@@ -510,7 +373,7 @@ export const ExportTab: React.FC<ExportTabProps> = ({ requirements }) => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {dataverseMappings.map(mapping => {
+              {mappings.map(mapping => {
                 const req = requirements.find(r => r.id === mapping.requirementId);
                 const isDeployed = req?.status === 'Deployed';
                 return (
@@ -564,7 +427,7 @@ export const ExportTab: React.FC<ExportTabProps> = ({ requirements }) => {
             <Caption1 style={{ color: tokens.colorNeutralForeground3 }}>
               {entityMappings.length} entity + {navMappings.length} navigation +{' '}
               {cmdMappings.length} command + {statusMappings.length} status ={' '}
-              {dataverseMappings.length} total mappings
+              {mappings.length} total mappings
             </Caption1>
           </div>
         </>

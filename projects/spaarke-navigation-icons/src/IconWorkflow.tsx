@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useRef } from 'react';
 import {
   makeStyles,
   tokens,
@@ -19,8 +19,11 @@ import { RequirementsTab } from './components/RequirementsTab';
 import { BrowseTab } from './components/BrowseTab';
 import { InventoryTab } from './components/InventoryTab';
 import { ExportTab } from './components/ExportTab';
-import { iconRequirements as initialRequirements } from './data/icon-requirements';
-import type { IconRequirement, RequirementStatus } from './data/types';
+import manifestData from './data/icon-manifest.json';
+import { loadManifestWithPersistedStatuses, manifestEntryToRequirement, manifestEntryToMapping } from './data/manifest-adapter';
+import { persistStatuses, clearPersistedStatuses } from './data/manifest-persistence';
+import { downloadManifest } from './data/manifest-export';
+import type { IconManifest, IconManifestEntry, RequirementStatus, DataverseMapping } from './data/types';
 
 type TabValue = 'requirements' | 'browse' | 'inventory' | 'export';
 
@@ -59,20 +62,50 @@ const useStyles = makeStyles({
 export const IconWorkflow: React.FC = () => {
   const styles = useStyles();
   const [selectedTab, setSelectedTab] = useState<TabValue>('requirements');
-  const [requirements, setRequirements] = useState<IconRequirement[]>(initialRequirements);
+
+  // Load manifest entries with localStorage status overrides on first render
+  const initialEntries = useRef(
+    loadManifestWithPersistedStatuses(manifestData as unknown as IconManifest),
+  );
+  const [manifestEntries, setManifestEntries] = useState<IconManifestEntry[]>(
+    initialEntries.current,
+  );
+
+  // Derive requirements and mappings from manifest entries
+  const requirements = useMemo(
+    () => manifestEntries.map(manifestEntryToRequirement),
+    [manifestEntries],
+  );
+
+  const mappings: DataverseMapping[] = useMemo(
+    () => manifestEntries.map(manifestEntryToMapping),
+    [manifestEntries],
+  );
 
   const counts = useMemo(() => {
-    const draft = requirements.filter(r => r.status === 'Draft').length;
-    const approved = requirements.filter(r => r.status === 'Approved').length;
-    const deployed = requirements.filter(r => r.status === 'Deployed').length;
-    const rejected = requirements.filter(r => r.status === 'Rejected').length;
-    return { draft, approved, deployed, rejected, total: requirements.length };
-  }, [requirements]);
+    const draft = manifestEntries.filter(e => e.status === 'Draft').length;
+    const approved = manifestEntries.filter(e => e.status === 'Approved').length;
+    const deployed = manifestEntries.filter(e => e.status === 'Deployed').length;
+    const rejected = manifestEntries.filter(e => e.status === 'Rejected').length;
+    return { draft, approved, deployed, rejected, total: manifestEntries.length };
+  }, [manifestEntries]);
 
   const updateStatuses = useCallback((ids: string[], newStatus: RequirementStatus) => {
-    setRequirements(prev =>
-      prev.map(r => (ids.includes(r.id) ? { ...r, status: newStatus } : r)),
-    );
+    setManifestEntries(prev => {
+      const next = prev.map(e => (ids.includes(e.id) ? { ...e, status: newStatus } : e));
+      persistStatuses(next);
+      return next;
+    });
+  }, []);
+
+  const handleDownloadManifest = useCallback(() => {
+    downloadManifest(manifestEntries);
+  }, [manifestEntries]);
+
+  const handleResetStatuses = useCallback(() => {
+    clearPersistedStatuses();
+    const fresh = (manifestData as unknown as IconManifest).icons;
+    setManifestEntries(fresh);
   }, []);
 
   const onTabSelect = (_event: SelectTabEvent, data: SelectTabData) => {
@@ -136,7 +169,14 @@ export const IconWorkflow: React.FC = () => {
         )}
         {selectedTab === 'browse' && <BrowseTab />}
         {selectedTab === 'inventory' && <InventoryTab requirements={requirements} />}
-        {selectedTab === 'export' && <ExportTab requirements={requirements} />}
+        {selectedTab === 'export' && (
+          <ExportTab
+            requirements={requirements}
+            mappings={mappings}
+            onDownloadManifest={handleDownloadManifest}
+            onResetStatuses={handleResetStatuses}
+          />
+        )}
       </div>
     </div>
   );

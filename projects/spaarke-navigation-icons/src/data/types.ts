@@ -46,3 +46,27 @@ export interface IconInventoryEntry {
   svgContent: Record<number, string>;
   dataverseMapping?: DataverseMapping;
 }
+
+/** A single entry in icon-manifest.json — the single source of truth */
+export interface IconManifestEntry {
+  id: string;
+  name: string;
+  category: IconCategory;
+  description: string;
+  fluentComponent: string;
+  fluentSvgName: string;
+  localPath: string;
+  webResourceName: string;
+  usageType: UsageType;
+  entityLogicalName: string | null;
+  status: RequirementStatus;
+}
+
+/** Top-level shape of icon-manifest.json */
+export interface IconManifest {
+  version: string;
+  generatedAt: string;
+  totalIcons: number;
+  categories: Record<string, { count: number; directory: string }>;
+  icons: IconManifestEntry[];
+}
