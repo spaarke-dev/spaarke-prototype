@@ -26,6 +26,8 @@ import multiStepDialog from '../../projects/2025-12-multi-step-dialog/src';
 import nodePlaybookBuilder from '../../projects/2025-01-node-playbook-builder/src';
 import universalQuickCreateV3 from '../../projects/2025-01-universal-quick-create-v3/src';
 import corporateLegalHome from '../../projects/2025-01-corporate-legal-home/src';
+import billingIntelligence from '../../projects/financial-billing-analysis-module/src';
+import navigationIcons from '../../projects/spaarke-navigation-icons/src';
 
 export const experiments: ExperimentDefinition[] = [
   // Add imported experiments here:
@@ -33,4 +35,6 @@ export const experiments: ExperimentDefinition[] = [
   nodePlaybookBuilder,
   universalQuickCreateV3,
   corporateLegalHome,
+  billingIntelligence,
+  navigationIcons,
 ];

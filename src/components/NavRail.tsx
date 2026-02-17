@@ -36,6 +36,14 @@ import {
   People20Filled,
   PeopleTeam20Regular,
   PeopleTeam20Filled,
+  PersonAccounts20Regular,
+  PersonAccounts20Filled,
+  Book20Regular,
+  Book20Filled,
+  Gauge20Regular,
+  Gauge20Filled,
+  Wrench20Regular,
+  Wrench20Filled,
   ChevronDown20Regular,
   Beaker20Regular,
   Beaker20Filled,
@@ -161,6 +169,8 @@ const mattersGroup: NavGroup = {
     { id: 'invoices', label: 'Invoices', icon: <Receipt20Regular />, activeIcon: <Receipt20Filled />, path: '/invoices' },
     { id: 'events', label: 'Events', icon: <CalendarLtr20Regular />, activeIcon: <CalendarLtr20Filled />, path: '/events' },
     { id: 'analyses', label: 'Analyses', icon: <DataTrending20Regular />, activeIcon: <DataTrending20Filled />, path: '/analyses' },
+    { id: 'playbooks', label: 'Playbooks', icon: <Book20Regular />, activeIcon: <Book20Filled />, path: '/playbooks' },
+    { id: 'scorecard', label: 'Scorecard', icon: <Gauge20Regular />, activeIcon: <Gauge20Filled />, path: '/scorecard' },
   ],
 };
 
@@ -178,12 +188,14 @@ const contactsGroup: NavGroup = {
     { id: 'accounts', label: 'Accounts', icon: <Building20Regular />, activeIcon: <Building20Filled />, path: '/accounts' },
     { id: 'contacts', label: 'Contacts', icon: <People20Regular />, activeIcon: <People20Filled />, path: '/contacts' },
     { id: 'teams', label: 'Teams', icon: <PeopleTeam20Regular />, activeIcon: <PeopleTeam20Filled />, path: '/teams' },
+    { id: 'clients', label: 'Clients', icon: <PersonAccounts20Regular />, activeIcon: <PersonAccounts20Filled />, path: '/clients' },
   ],
 };
 
 const systemGroup: NavGroup = {
   label: 'System',
   items: [
+    { id: 'admin', label: 'Admin', icon: <Wrench20Regular />, activeIcon: <Wrench20Filled />, path: '/admin' },
     { id: 'experiments', label: 'Experiments', icon: <Beaker20Regular />, activeIcon: <Beaker20Filled />, path: '/__experiments' },
   ],
 };
