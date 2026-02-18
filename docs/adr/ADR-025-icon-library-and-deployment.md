@@ -1,4 +1,4 @@
-# ADR-024: Icon Library and Deployment Strategy
+# ADR-025: Icon Library and Deployment Strategy
 
 | Field | Value |
 |-------|-------|
