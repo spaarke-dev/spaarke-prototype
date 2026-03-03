@@ -28,6 +28,8 @@ import universalQuickCreateV3 from '../../projects/2025-01-universal-quick-creat
 import corporateLegalHome from '../../projects/2025-01-corporate-legal-home/src';
 import billingIntelligence from '../../projects/financial-billing-analysis-module/src';
 import navigationIcons from '../../projects/spaarke-navigation-icons/src';
+import actionWorkspace from '../../projects/2026-03-action-workspace/src';
+import logoAnimation from '../../projects/spaarke-logo-animation/src';
 
 export const experiments: ExperimentDefinition[] = [
   // Add imported experiments here:
@@ -37,4 +39,6 @@ export const experiments: ExperimentDefinition[] = [
   corporateLegalHome,
   billingIntelligence,
   navigationIcons,
+  actionWorkspace,
+  logoAnimation,
 ];
