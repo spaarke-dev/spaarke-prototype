@@ -83,13 +83,12 @@ const useStyles = makeStyles({
     backgroundColor: tokens.colorNeutralBackground1,
     border: `1px solid ${tokens.colorNeutralStroke2}`,
     borderRadius: tokens.borderRadiusMedium,
-    padding: tokens.spacingHorizontalM,
-    // SmartTodoWidget's root uses height: 100% + flex column. Without a
-    // concrete parent height + display:flex it collapses to its toolbar's
-    // intrinsic height and the kanban body gets 0px (cards render but are
-    // invisible — exactly what caused "badge=15, nothing visible" UAT).
-    display: "flex",
-    flexDirection: "column",
+    // Plain block element with a CONCRETE height — matches appFrame pattern
+    // (Code Page tab works the same way). The widget's own root already does
+    // `height: 100% + display:flex + flexDirection:column` internally, so
+    // adding display:flex HERE creates a flex-of-flex situation that breaks
+    // the inner height resolution. Keep the frame simple; let the widget's
+    // internal flex layout do the work.
     height: "calc(100vh - 260px)",
     minHeight: "600px",
     overflow: "hidden",
