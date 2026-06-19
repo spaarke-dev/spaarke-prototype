@@ -98,6 +98,28 @@ function entityIdField(entityName: string): string {
 // NOT handled: arbitrary OData functions (contains, startswith, etc.), nested
 // parens, lambdas. Components that need those should mock at a higher layer.
 
+/**
+ * Read a field from a record, normalizing OData lookup-column naming.
+ *
+ * Production code filters by `_ownerid_value eq <guid>`, `_sprk_regardingmatter_value eq <guid>`,
+ * etc. — that's the OData column name for the foreign key. Seed factories typically
+ * store these as the raw column name (`ownerid`, `sprk_regardingmatter`). This helper
+ * lets the mock match either form: if the filter asks for `_xxxx_value` and the
+ * record doesn't have it, fall back to the stripped `xxxx`.
+ *
+ * Order of resolution:
+ *   1. Exact field name (so `_xxxx_value` on the record wins if explicitly seeded)
+ *   2. Stripped name (`xxxx`) — covers the common factory pattern
+ */
+function getRecordField(rec: any, field: string): any {
+  if (rec[field] !== undefined) return rec[field];
+  if (field.startsWith("_") && field.endsWith("_value")) {
+    const stripped = field.slice(1, -"_value".length);
+    return rec[stripped];
+  }
+  return undefined;
+}
+
 function parseODataFilter(filter: string): (record: any) => boolean {
   if (!filter) return () => true;
 
@@ -124,37 +146,37 @@ function parseODataFilter(filter: string): (record: any) => boolean {
   if (eqMatch) {
     const [, field, valRaw] = eqMatch;
     const val = parseLiteral(valRaw);
-    return (rec) => rec[field] === val;
+    return (rec) => getRecordField(rec, field) === val;
   }
   const neMatch = f.match(/^(\S+)\s+ne\s+(.+)$/i);
   if (neMatch) {
     const [, field, valRaw] = neMatch;
     const val = parseLiteral(valRaw);
-    return (rec) => rec[field] !== val;
+    return (rec) => getRecordField(rec, field) !== val;
   }
   const ltMatch = f.match(/^(\S+)\s+lt\s+(.+)$/i);
   if (ltMatch) {
     const [, field, valRaw] = ltMatch;
     const val = parseLiteral(valRaw);
-    return (rec) => rec[field] < val;
+    return (rec) => getRecordField(rec, field) < val;
   }
   const gtMatch = f.match(/^(\S+)\s+gt\s+(.+)$/i);
   if (gtMatch) {
     const [, field, valRaw] = gtMatch;
     const val = parseLiteral(valRaw);
-    return (rec) => rec[field] > val;
+    return (rec) => getRecordField(rec, field) > val;
   }
   const leMatch = f.match(/^(\S+)\s+le\s+(.+)$/i);
   if (leMatch) {
     const [, field, valRaw] = leMatch;
     const val = parseLiteral(valRaw);
-    return (rec) => rec[field] <= val;
+    return (rec) => getRecordField(rec, field) <= val;
   }
   const geMatch = f.match(/^(\S+)\s+ge\s+(.+)$/i);
   if (geMatch) {
     const [, field, valRaw] = geMatch;
     const val = parseLiteral(valRaw);
-    return (rec) => rec[field] >= val;
+    return (rec) => getRecordField(rec, field) >= val;
   }
 
   // Fall-through: warn but accept all records (so the rest of the component renders)
