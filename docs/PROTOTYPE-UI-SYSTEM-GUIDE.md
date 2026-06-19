@@ -16,6 +16,83 @@ Sub-second visual iteration on Spaarke UI work, without the master-deploy cycle.
 
 ---
 
+## Worked example — iterating on smart-todo-r4 (read this first)
+
+Concrete walkthrough for the most common case: you want to iterate on UI in a project that **already has a production codebase** (widget, Code Page, shared components live in a worktree).
+
+### Setup (one-time per machine)
+
+```powershell
+git clone https://github.com/spaarke-dev/spaarke-prototype.git c:/code_files/spaarke-prototype
+cd c:/code_files/spaarke-prototype
+git checkout feature/uat-harness-framework
+cd projects/smart-todo-r4-uat
+npm install
+```
+
+That's it. `SPAARKE_REPO_ROOT` defaults to `c:/code_files/spaarke-wt-smart-todo-r4` — no env var to set.
+
+### Daily loop — answering the 8 questions every developer asks
+
+| # | Question | Answer for smart-todo-r4 |
+|---|---|---|
+| 1 | I want to iterate on the To Do app + widget — where do they live? | Both are production source in **your** worktree (`spaarke-wt-smart-todo-r4`). Widget: `src/client/shared/Spaarke.SmartTodo.Components/`. Code Page: `src/solutions/SmartTodo/`. |
+| 2 | What's the first step? | `cd c:/code_files/spaarke-prototype/projects/smart-todo-r4-uat && npm run dev` → browser opens at `localhost:5173`. The harness is pre-built (smart-todo-r4 was the framework's first consumer). |
+| 3 | New VS Code window? New project folder? | **Window**: optional — a 2nd VS Code at `c:/code_files/spaarke-prototype` only if you want to edit mocks / seed data. **Folder**: NO — `smart-todo-r4-uat/` already exists. (You'd only create a folder for a NEW project, e.g. `matter-form-uat/`.) |
+| 4 | Anything to create in the dev project worktree? | **Nothing.** The worktree stays exactly as it is. The harness only VIEWS it via a Vite alias. |
+| 5 | Run scripts / setup? | First time: `npm install` inside `smart-todo-r4-uat/`. After that: `npm run dev`. No build, no deploy, no migration. |
+| 6 | Which Claude Code session for design prompts? | **The production-worktree session** (this one, `spaarke-wt-smart-todo-r4`). Files get EDITED here; the harness browser just shows the result via HMR. You'd only prompt in the prototype-repo session if you want to change the harness ITSELF (mocks, seed data, mount shell, new alias). |
+| 7 | When design is ready, how do I "go to the dev project"? | **Trick question — it's already in the dev project the whole time.** No promote step. Just `git commit` from this worktree and open a PR like normal. |
+| 8 | Shared UI components + Fluent — copied? | **No, never copied.** The Vite alias in `_infra/vite.shared-libs.ts` maps every `@spaarke/*` import to your worktree's source. Fluent + React come from the harness's own `node_modules` (one copy, deduped). When you bump Fluent in the worktree, bump it in the harness `package.json` too. |
+
+### Mental model in one diagram
+
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│  spaarke-wt-smart-todo-r4   ◄── you EDIT here (Claude prompts here)    │
+│  ├── src/client/shared/Spaarke.SmartTodo.Components/  (widget)         │
+│  ├── src/client/shared/Spaarke.UI.Components/         (shared lib)     │
+│  └── src/solutions/SmartTodo/src/SmartTodoApp.tsx     (Code Page)      │
+└──────────────────────────────────┬─────────────────────────────────────┘
+                                   │ Vite alias (one-way; no copy, no symlink, no npm link)
+                                   ▼
+┌────────────────────────────────────────────────────────────────────────┐
+│  spaarke-prototype/projects/smart-todo-r4-uat   ◄── you VIEW here     │
+│  ├── src/main.tsx    installMocks + ReactDOM.render                    │
+│  └── src/App.tsx     tab-switches Widget ↔ Code Page                   │
+│                                                                        │
+│  → npm run dev → localhost:5173                                        │
+│  → DevTools console shows mocked Xrm + auth + broadcast logs           │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+### What you can iterate on (and what you can't)
+
+**Visual / UX / interaction**: column tints, toolbar layout, button order, Fluent token usage, focus rings, multi-select behaviour, modal layout, drag-drop animations, empty/loading/error states, A11y — all sub-second HMR.
+
+**Cannot iterate here** (master-deploy required): drag-drop **persistence** across browser refresh (mock store is in-memory), BroadcastChannel cross-tab refetch (single-tab harness), real OBO auth refresh, MDA chrome sizing inside the actual Custom Page iframe, Power Apps web-resource caching.
+
+### Worked workflow for "make the Tomorrow column tint warmer"
+
+```
+1. In this Claude Code session (production worktree):
+   You: "Update the Tomorrow column background tint to a warmer yellow in SmartTodoKanban.styles.ts"
+   Claude: [Edits the styles file in spaarke-wt-smart-todo-r4]
+
+2. Your browser at localhost:5173 reloads within ~200ms
+
+3. You eyeball it. Not warm enough? "Make it a touch warmer."
+   Loop until happy.
+
+4. Standard git workflow IN THIS WORKTREE:
+   git commit + push + PR + merge + master-deploy
+   (NOT in the prototype repo — nothing changed there)
+```
+
+That's the whole loop. The 30-minute build-deploy-Ctrl-F5 cycle is gone for visual work.
+
+---
+
 ## Two modes — pick the right one for your work
 
 | Mode | Use when | Where it lives |

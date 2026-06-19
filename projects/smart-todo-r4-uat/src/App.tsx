@@ -1,10 +1,18 @@
 /**
- * Smart To Do R4 UAT Harness — mounts the production SmartTodoWidget against
- * mocked Xrm + seeded sprk_todo data for sub-second visual iteration.
+ * Smart To Do R4 UAT Harness — mounts BOTH production surfaces against mocked
+ * Xrm + seeded sprk_todo data for sub-second visual iteration:
  *
- * # What this renders
+ *   1. SmartTodoWidget — the LegalWorkspace widget (from @spaarke/smart-todo-components)
+ *   2. SmartTodoApp    — the standalone Code Page (from @spaarke/smart-todo-app,
+ *                        which aliases to src/solutions/SmartTodo/src/SmartTodoApp.tsx)
  *
- * The widget at top of page with full Wave A → Wave E behaviour:
+ * The two surfaces are tab-switched (not stacked) because SmartTodoApp is a
+ * full-height Code Page chrome (header + Kanban/List body) that would compete
+ * with the widget if rendered together.
+ *
+ * # What's rendered
+ *
+ * Widget tab (Wave A → Wave E behaviour):
  *   - 3 grouped columns (Today/Tomorrow/Future) with light bg tints (R4-103)
  *   - Capital Case labels (R4-103)
  *   - Multi-select + card tools (R4-102)
@@ -15,12 +23,18 @@
  *   - Open always-enabled (R4-103)
  *   - Inline QuickAdd input + Add button (R4-103)
  *
+ * Code Page tab (R4-030 / R4-104 consolidated chrome):
+ *   - Single-row Toolbar with title + QuickAdd + view toggles
+ *   - Selection-aware Open/Delete/Email/Pin
+ *   - Kanban OR List view (toggled via header)
+ *   - Hybrid modal on card open (mocked — modal will open against the seed data)
+ *
  * # What to do next
  *
  * - Edit the widget's source in `c:\code_files\spaarke-wt-smart-todo-r4\src\client\shared\Spaarke.SmartTodo.Components\` — HMR reloads the browser instantly
+ * - Edit the Code Page's source in `c:\code_files\spaarke-wt-smart-todo-r4\src\solutions\SmartTodo\src\` — same HMR loop
  * - Edit `_infra/seed/factories/sprk_todo.ts` to change seed data shape
  * - Open browser DevTools → Console to see Xrm + auth + BroadcastChannel logs (verbose mode is ON)
- * - To mount the SmartTodoApp Code Page alongside: add a new section below + import `@/path/to/SmartTodoApp` via shared-libs alias (TBD — needs separate vite alias entry)
  */
 
 import * as React from "react";
@@ -30,8 +44,13 @@ import {
   Title3,
   Caption1,
   Divider,
+  TabList,
+  Tab,
+  SelectTabEvent,
+  SelectTabData,
 } from "@fluentui/react-components";
 import { SmartTodoWidget } from "@spaarke/smart-todo-components";
+import { SmartTodoApp } from "@spaarke/smart-todo-app";
 
 const useStyles = makeStyles({
   page: {
@@ -48,6 +67,10 @@ const useStyles = makeStyles({
     color: tokens.colorNeutralForeground2,
     marginTop: tokens.spacingVerticalXS,
   },
+  tabRow: {
+    maxWidth: "1200px",
+    margin: `0 auto ${tokens.spacingVerticalS}`,
+  },
   widgetFrame: {
     maxWidth: "1200px",
     margin: "0 auto",
@@ -56,6 +79,21 @@ const useStyles = makeStyles({
     borderRadius: tokens.borderRadiusMedium,
     padding: tokens.spacingHorizontalM,
     minHeight: "600px",
+  },
+  /**
+   * The Code Page's outer `page` style is `height: 100%` — give it a fixed
+   * viewport-relative frame so it has something to fill. This mimics the
+   * Custom Page iframe sizing without actually running inside an iframe.
+   */
+  appFrame: {
+    maxWidth: "1400px",
+    margin: "0 auto",
+    backgroundColor: tokens.colorNeutralBackground1,
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    borderRadius: tokens.borderRadiusMedium,
+    height: "calc(100vh - 220px)",
+    minHeight: "600px",
+    overflow: "hidden",
   },
   widgetTitle: {
     marginBottom: tokens.spacingVerticalS,
@@ -92,8 +130,11 @@ function makeMockedDataverseService(): any {
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
+type Surface = "widget" | "app";
+
 export function App(): React.ReactElement {
   const s = useStyles();
+  const [surface, setSurface] = React.useState<Surface>("widget");
 
   // Capture services once on mount. installMocks() ran before React mounted,
   // so window.Xrm is guaranteed present here.
@@ -124,34 +165,54 @@ export function App(): React.ReactElement {
     console.log("[smart-todo-r4-uat] onAddTodo (would launch CreateTodo wizard)");
   }, []);
 
+  const onTabSelect = React.useCallback(
+    (_ev: SelectTabEvent, data: SelectTabData) => {
+      setSurface(data.value as Surface);
+    },
+    [],
+  );
+
   return (
     <div className={s.page}>
       <header className={s.header}>
-        <Title3>Smart To Do R4 — Widget UAT Harness</Title3>
+        <Title3>Smart To Do R4 — UAT Harness</Title3>
         <Caption1 className={s.meta} block>
-          Production widget mounted with mocked Xrm + 15 seeded todos · open browser DevTools console for Xrm/auth/broadcast logs
+          Production surfaces mounted with mocked Xrm + 15 seeded todos · open browser DevTools console for Xrm/auth/broadcast logs
         </Caption1>
         <Caption1 className={s.meta} block>
-          Active items badge: <strong>{badgeCount}</strong> · refetch handle:{" "}
+          Widget badge: <strong>{badgeCount}</strong> · refetch:{" "}
           {refetchRef.current ? "ready" : "pending"}
         </Caption1>
       </header>
 
       <Divider />
 
-      <section className={s.widgetFrame}>
-        <Title3 className={s.widgetTitle}>Smart To Do</Title3>
-        <SmartTodoWidget
-          webApi={webApi}
-          dataverseService={dataverseService}
-          userId="00000000-0000-0000-0000-000000000001"
-          scope="my"
-          onAddTodo={onAddTodo}
-          onOpenTodo={onOpenTodo}
-          onBadgeCountChange={setBadgeCount}
-          onRefetchReady={onRefetchReady}
-        />
-      </section>
+      <div className={s.tabRow}>
+        <TabList selectedValue={surface} onTabSelect={onTabSelect}>
+          <Tab value="widget">Widget (LegalWorkspace)</Tab>
+          <Tab value="app">Code Page (SmartTodoApp)</Tab>
+        </TabList>
+      </div>
+
+      {surface === "widget" ? (
+        <section className={s.widgetFrame}>
+          <Title3 className={s.widgetTitle}>Smart To Do — Widget</Title3>
+          <SmartTodoWidget
+            webApi={webApi}
+            dataverseService={dataverseService}
+            userId="00000000-0000-0000-0000-000000000001"
+            scope="my"
+            onAddTodo={onAddTodo}
+            onOpenTodo={onOpenTodo}
+            onBadgeCountChange={setBadgeCount}
+            onRefetchReady={onRefetchReady}
+          />
+        </section>
+      ) : (
+        <section className={s.appFrame}>
+          <SmartTodoApp />
+        </section>
+      )}
     </div>
   );
 }

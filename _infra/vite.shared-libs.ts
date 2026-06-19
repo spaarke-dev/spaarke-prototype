@@ -87,6 +87,15 @@ export const sharedLibsAlias: Record<string, string> = {
     "src/client/shared/Spaarke.SmartTodo.Components/src/index.ts",
   ),
 
+  // ── Smart To Do Code Page (solution app) ──
+  // Not a published package; logical alias for the harness so consumers can
+  // `import { SmartTodoApp } from "@spaarke/smart-todo-app"`. Points directly
+  // at the component file (not main.tsx, which is the host bootstrap).
+  "@spaarke/smart-todo-app": path.join(
+    SPAARKE_ROOT,
+    "src/solutions/SmartTodo/src/SmartTodoApp.tsx",
+  ),
+
   // ── Other peer packages (extend as needed) ──
   "@spaarke/events-components": path.join(
     SPAARKE_ROOT,
