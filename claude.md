@@ -18,6 +18,50 @@ This repository is a **UX sandbox and visual contract** for the Spaarke applicat
 
 ---
 
+## Production Component Harnesses (NEW — 2026-06)
+
+In addition to standalone UX experiments (the original purpose), this repo now supports **production component harnesses** — Vite apps that mount REAL Spaarke production components (widgets + Code Pages from `c:\code_files\spaarke-wt-*` worktrees) inside the prototype sandbox with mocked Xrm / auth / data, for sub-second hot-reload visual iteration.
+
+### Architecture
+
+| Layer | Location | Purpose |
+|---|---|---|
+| **Shared mocks** | `_infra/mocks/` | Xrm.WebApi/Navigation/Utility/Page (full surface) + `@spaarke/auth` stubs + BroadcastChannel dev wrapper. Installed via one `installMocks({seed})` call. |
+| **Shared seed factories** | `_infra/seed/factories/sprk_*.ts` | Per-Dataverse-entity record factories. Realistic shapes; configurable counts/spreads. |
+| **Named seed presets** | `_infra/seed/presets/*.ts` | Pre-baked scenarios ("smart-todo-default" = 15 todos across buckets). |
+| **Shared Vite alias** | `_infra/vite.shared-libs.ts` | One source of truth for all `@spaarke/*` package aliases pointing to source files in production worktrees. |
+| **Harness template** | `projects/_templates/prod-component-harness/` | Copy-able template. Install in 5 min. |
+| **Specific harness consumers** | `projects/<project>-uat/` | One per project undergoing UAT (e.g., `smart-todo-r4-uat/`). |
+
+### When to use a harness vs. a standalone experiment
+
+| Use a **standalone UX experiment** when | Use a **production component harness** when |
+|---|---|
+| Designing a NEW UI pattern not yet in production | Iterating on EXISTING production UI you want to refine |
+| Visual contract / mockup work | Visual UAT cycles where deploy is the bottleneck |
+| No production source exists yet | Production source exists in a `spaarke-wt-*` worktree |
+| Mock data is invented to suit the design | Mock data should mirror the real Dataverse schema |
+
+### AI-directed workflow (binding for agents)
+
+When asked to "iterate on the X widget" or "fix UAT issue Y in the Z app":
+1. **Check if a harness exists**: look for `projects/<project>-uat/` in this repo
+2. **If absent**: copy `projects/_templates/prod-component-harness/` and rename; install + run dev server
+3. **Edit production source IN the production worktree** (e.g. `c:\code_files\spaarke-wt-X\src\client\shared\...`); the harness HMR-reloads via the Vite alias
+4. **Never** put production code in the harness (only mocks, seed data, mount shell)
+5. **Standard git workflow**: production worktree changes get committed/PRed/deployed from THERE; harness changes (if any — usually just seed tweaks) get committed here
+
+### Reusability across projects
+
+The framework is designed to be project-agnostic:
+- New project needing UAT iteration? Copy the template, point at the worktree, done.
+- New entity that's not yet seeded? Add a factory in `_infra/seed/factories/<entity>.ts` + a preset; all future harnesses can reuse it.
+- New shared lib that's not aliased? Add to `_infra/vite.shared-libs.ts` once; all future harnesses get it.
+
+See [`projects/_framework-setup-2026-06/README.md`](projects/_framework-setup-2026-06/README.md) for the full design + setup notes.
+
+---
+
 ## Technology Stack (Enforced)
 
 | Required | Prohibited |
