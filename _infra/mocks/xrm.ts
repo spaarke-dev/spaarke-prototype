@@ -285,9 +285,31 @@ function makeWebApi(store: SeedStore, opts: Required<XrmMockOptions>) {
 
     async createRecord(entityName: string, data: any): Promise<{ id: string; entityType: string }> {
       const id = generateGuid();
+      // Normalize Web-API `@odata.bind` lookup fields → raw column name so
+      // the in-memory store matches the read-path mock contract (which
+      // resolves `_xxxx_value` filters via getRecordField's stripping helper).
+      // Example: `sprk_assignedto@odata.bind: "/systemusers(<guid>)"` becomes
+      // `sprk_assignedto: "<guid>"`. Mirrors how Dataverse server-side
+      // persists the foreign key after the create RPC.
+      const normalized: Record<string, any> = {};
+      for (const [key, value] of Object.entries(data)) {
+        const bindMatch = key.match(/^(.+)@odata\.bind$/);
+        if (bindMatch && typeof value === "string") {
+          // Strip "/entitysetname(guid)" → guid
+          const guidMatch = value.match(/\(([^)]+)\)$/);
+          normalized[bindMatch[1]] = guidMatch ? guidMatch[1] : value;
+        } else {
+          normalized[key] = value;
+        }
+      }
       const record = {
-        ...data,
+        ...normalized,
         [entityIdField(entityName)]: id,
+        // Server-side defaults that Dataverse applies on create (so created
+        // records pass the same filters seeded records do).
+        statecode: normalized.statecode ?? 0,
+        statuscode: normalized.statuscode ?? 1,
+        ownerid: normalized.ownerid ?? DEFAULT_USER_ID,
         createdon: new Date().toISOString(),
         modifiedon: new Date().toISOString(),
       };

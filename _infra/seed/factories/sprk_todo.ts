@@ -45,13 +45,19 @@ export interface SprkTodoOverrides {
   statecode?: 0 | 1;
   statuscode?: number;
   sprk_priorityscore?: number;
-  sprk_pinned?: boolean;
+  sprk_effortscore?: number;
+  sprk_todocolumn?: number;
+  sprk_todopinned?: boolean;
   sprk_regardingrecordtype?: string;
   sprk_regardingmatter?: string;
   sprk_regardingproject?: string;
   sprk_regardinginvoice?: string;
   sprk_regardingworkassignment?: string;
   ownerid?: string;
+  /** R4-031: SmartTodoApp Code Page filters by this lookup ("Assigned to Me"
+   *  baked into the query). Defaults to the prototype user so seed records
+   *  appear in both the widget (filters by ownerid) and the Code Page. */
+  sprk_assignedto?: string;
   /** ISO string overrides for created/modified */
   createdon?: string;
   modifiedon?: string;
@@ -87,13 +93,19 @@ export function makeSprkTodo(overrides: SprkTodoOverrides = {}): any {
     statecode: overrides.statecode ?? 0,
     statuscode: overrides.statuscode ?? STATUS_OPEN,
     sprk_priorityscore: overrides.sprk_priorityscore ?? 50,
-    sprk_pinned: overrides.sprk_pinned ?? false,
+    sprk_effortscore: overrides.sprk_effortscore ?? 50,
+    sprk_todocolumn: overrides.sprk_todocolumn ?? null,
+    sprk_todopinned: overrides.sprk_todopinned ?? false,
     sprk_regardingrecordtype: overrides.sprk_regardingrecordtype ?? null,
     sprk_regardingmatter: overrides.sprk_regardingmatter ?? null,
     sprk_regardingproject: overrides.sprk_regardingproject ?? null,
     sprk_regardinginvoice: overrides.sprk_regardinginvoice ?? null,
     sprk_regardingworkassignment: overrides.sprk_regardingworkassignment ?? null,
     ownerid: overrides.ownerid ?? PROTOTYPE_USER_ID,
+    // R4-031: Code Page query filters by sprk_assignedto. Default to the same
+    // GUID as ownerid so seed records appear in BOTH the widget (filters by
+    // ownerid) and the SmartTodoApp Code Page (filters by assignedto).
+    sprk_assignedto: overrides.sprk_assignedto ?? PROTOTYPE_USER_ID,
     createdon: overrides.createdon ?? now.toISOString(),
     modifiedon: overrides.modifiedon ?? now.toISOString(),
   };
@@ -123,7 +135,7 @@ export function seedSprkTodos(count = 15): any[] {
         sprk_duedate: new Date(now + (1 + i * 3) * HOUR),
         statuscode: i % 2 === 0 ? STATUS_OPEN : STATUS_IN_PROGRESS,
         sprk_priorityscore: 90 - i * 5,
-        sprk_pinned: i === 0,
+        sprk_todopinned: i === 0,
       }),
     );
   }

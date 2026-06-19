@@ -84,7 +84,15 @@ const useStyles = makeStyles({
     border: `1px solid ${tokens.colorNeutralStroke2}`,
     borderRadius: tokens.borderRadiusMedium,
     padding: tokens.spacingHorizontalM,
+    // SmartTodoWidget's root uses height: 100% + flex column. Without a
+    // concrete parent height + display:flex it collapses to its toolbar's
+    // intrinsic height and the kanban body gets 0px (cards render but are
+    // invisible — exactly what caused "badge=15, nothing visible" UAT).
+    display: "flex",
+    flexDirection: "column",
+    height: "calc(100vh - 260px)",
     minHeight: "600px",
+    overflow: "hidden",
   },
   /**
    * The Code Page's outer `page` style is `height: 100%` — give it a fixed
