@@ -93,6 +93,263 @@ That's the whole loop. The 30-minute build-deploy-Ctrl-F5 cycle is gone for visu
 
 ---
 
+## Coverage & limits — what the framework supports today
+
+These are the questions that keep coming up. Read this once and you'll know whether the framework fits your use case.
+
+### Can I prototype a NEW entity (e.g., semantic search Code Page)?
+
+**Yes — one harness per consumer project.** The 6-step ceremony:
+
+```powershell
+# 1. Copy the template
+cp -r c:/code_files/spaarke-prototype/projects/_templates/prod-component-harness `
+      c:/code_files/spaarke-prototype/projects/semantic-search-uat
+cd c:/code_files/spaarke-prototype/projects/semantic-search-uat
+
+# 2. Set worktree env var (skip if same as default smart-todo-r4 worktree)
+$env:SPAARKE_REPO_ROOT = "c:/code_files/spaarke-wt-semantic-search"
+
+# 3. If your Code Page lives at a new path → add an alias in _infra/vite.shared-libs.ts
+#    Example: "@spaarke/semantic-search-app" → "src/solutions/SemanticSearch/src/SemanticSearchApp.tsx"
+
+# 4. If your entity (e.g., sprk_searchindex) isn't seeded → add a factory
+#    in _infra/seed/factories/ + register a preset in _infra/seed/index.ts
+
+# 5. Edit src/App.tsx to import + mount the component, src/main.tsx to pick the preset
+
+# 6. npm install && npm run dev
+```
+
+This 6-step ceremony is what the proposed `prototype-harness-setup` skill (see `SKILLS-TO-BUILD.md`) automates. Without the skill: ~5 minutes manual; with the skill: ~30 seconds.
+
+### Can I prototype PCF controls?
+
+**Yes — the INNER React component.** Use the `pcfContext.ts` mock (added 2026-06):
+
+```tsx
+import { installMocks, makePcfContext, makeDatasetParameter } from "../../../_infra/mocks";
+import { createSeed } from "../../../_infra/seed";
+import { MyPcfReactComponent } from "@spaarke/my-pcf";
+
+installMocks({ seed: createSeed("my-default") });
+
+const ctx = makePcfContext({
+  parameters: {
+    gridConfigId: {
+      raw: "config-001",
+      type: "SingleLine.Text",
+      error: false, errorMessage: "", formatted: "config-001",
+      attributes: undefined, security: undefined,
+    },
+  },
+});
+
+<MyPcfReactComponent context={ctx} />
+```
+
+For **dataset PCFs** (`context.parameters.<name>.dataset`), use `makeDatasetParameter()`:
+
+```tsx
+const ctx = makePcfContext({
+  parameters: {
+    records: makeDatasetParameter({
+      entityName: "sprk_todo",
+      seedRecords: store.records.sprk_todo,
+      columns: [
+        { name: "sprk_name", displayName: "Title", dataType: "SingleLine.Text",
+          alias: "sprk_name", order: 0, visualSizeFactor: 2, isPrimary: true },
+        { name: "sprk_duedate", displayName: "Due", dataType: "DateAndTime.DateAndTime",
+          alias: "sprk_duedate", order: 1, visualSizeFactor: 1, isPrimary: false },
+      ],
+    }),
+  },
+});
+```
+
+**What the PCF mock covers**: `parameters`, `webAPI`, `navigation`, `userSettings`, `factory`, `mode`, `formatting`, `resources`, `client`, `events`. See `_infra/mocks/pcfContext.ts` for the full surface.
+
+**What the PCF mock does NOT cover**: PCF lifecycle (`init` / `updateView` / `getOutputs` / `destroy`) — that's the Power Apps host's job. For lifecycle testing, use Microsoft's built-in `pcf-start` (from `pcf-scripts`) OR deploy to spaarkedev1. The framework's PCF support is for **visual iteration on the React part**, not lifecycle bugs.
+
+### Can I prototype Dataverse main forms?
+
+**No, and that's intentional.** Main forms are **XML-defined**, not code — there's no source to alias or HMR-watch. They're configured in the Power Apps maker form designer.
+
+What you CAN do:
+- **Unit-test JS web-resource handlers** (`onLoad`, `onSave`, `onChange`) with Vitest — these are TS/JS modules, not visual prototyping
+- **Prototype a Custom Page that REPLACES a main form** — this is actually the canonical Spaarke pattern (SmartTodo Code Page replaces what would otherwise be a sprk_todo main form). Build the Code Page; harness it here.
+
+For pure main-form layout work (field placement, tabs, sections), the only tool is the **Power Apps maker form designer** pointed at a dev environment. The fast loop there is: designer → export → import → refresh (~2-5 min). The prototype repo doesn't replace it.
+
+### Where do I do prototyping work for a brand-new entity?
+
+**Two phases, two locations** — most important workflow rule:
+
+```
+┌────────────────────────────────────────────────────────────────┐
+│  Phase 1: GREENFIELD (no production code exists yet)           │
+│  Where: spaarke-prototype/projects/<your-project>/  (Mode 1)   │
+│  What:  Standalone UX experiment with INVENTED mocks           │
+│         No alias — nothing imports from /spaarke               │
+│  Output: Screenshots + working prototype = visual contract     │
+│          for the dev team to implement                         │
+└─────────────────────────┬──────────────────────────────────────┘
+                          │ Design signed off
+                          ▼
+     /design-to-spec → /project-pipeline → spaarke-wt-<x>
+     Dev team implements production code in the worktree
+                          │ First production code lands
+                          ▼
+┌────────────────────────────────────────────────────────────────┐
+│  Phase 2: PRODUCTION ITERATION                                 │
+│  Where: spaarke-prototype/projects/<x>-uat/  (Mode 2)          │
+│  What:  Aliases real source from spaarke-wt-<x>                │
+│         Iterates with HMR; catches chrome/UX issues pre-deploy │
+│  Output: PRs against spaarke-wt-<x>; master-deploy when ready  │
+└────────────────────────────────────────────────────────────────┘
+```
+
+**Worked example — brand-new semantic search**:
+1. Now (no production code yet) → `spaarke-prototype/projects/semantic-search/` — design the layout with invented results, faceting, filters; iterate visually; share screenshots
+2. Spec it with `/design-to-spec`
+3. Implement in `spaarke-wt-semantic-search/` via `/project-pipeline`
+4. Wire `spaarke-prototype/projects/semantic-search-uat/` to alias the real source — iterate on visual polish + UAT fixes via HMR
+5. Master-deploy when ready
+
+**Never** do prototyping work directly in `/spaarke/projects/` — that's where production-spec docs + task POMLs live. The prototype repo is the visual sandbox; the production worktree is the code source of truth; they cross-reference only via Vite alias.
+
+---
+
+## Interactive UI — wizards, modals, popovers
+
+Spaarke UIs are interactive — wizards, hybrid modals, popovers, command bars, drag-drop, command palettes. **They all work in the harness** because the mocks cover what they need:
+
+| Interactive element | Why it works | Example |
+|---|---|---|
+| **Dialog / modal** | Pure React + Fluent — no host integration needed | `<SmartTodoModal>`, any FluentUI `<Dialog>` |
+| **Multi-step wizard** (e.g., CreateTodoWizard) | Uses `dataService` + `navigationService` which read mocked `window.Xrm.*`. The `authenticatedFetch` resolves to the mock at `_infra/mocks/auth.ts`. | `<CreateTodoWizard>` mounted in `smart-todo-r4-uat/src/App.tsx` — click "+ New" on the Widget tab |
+| **Popover / menu** | Pure React + Fluent | Settings popover in widget |
+| **Lookup picker** (Xrm dialog) | `Xrm.Navigation.openConfirmDialog` returns `{confirmed: true}` by default; `Xrm.Utility.lookupObjects` is stubbed | Override via `installMocks({ xrm: { ... } })` for specific scenarios |
+| **Drag-drop** (@hello-pangea/dnd) | Pure React | SmartTodoKanban drag between columns; persistence calls `webApi.updateRecord` against the in-memory store (resets on browser refresh — see [limitations](#what-the-harness-cannot-test)) |
+| **Form submission** | The wizard's final create calls `webApi.createRecord` against the in-memory store. The new record IS persisted in-session and visible via subsequent queries. | After wizard close, the harness calls the widget's `refetch()` so the new item appears in the kanban |
+
+**Worked example — the CreateTodoWizard in smart-todo-r4-uat**:
+1. `cd c:/code_files/spaarke-prototype/projects/smart-todo-r4-uat && npm run dev`
+2. On the **Widget tab**, click "+ New" → CreateTodoWizard opens
+3. Walk through: pick a regarding (or skip), enter title + due date, click Create
+4. Wizard closes; widget refetches; new todo appears (likely in Today/Tomorrow bucket depending on due date)
+5. Check DevTools console — you'll see the mocked `createRecord` call + the broadcast log
+
+**Production-only paths** (these the harness can't fully simulate):
+- BroadcastChannel **cross-tab** refetch (mocked but single-tab only)
+- Real `Xrm.Navigation.openForm` (logged, not actually navigated)
+- OBO auth refresh during long wizard flows (mock returns identical fake tokens forever)
+
+For final UAT, deploy to spaarkedev1 to validate those.
+
+---
+
+## Seed data — what's available + how to add more
+
+The harness comes seeded so you see realistic content immediately. You don't have to write data to "see the UI" — it's already there when `npm run dev` starts.
+
+### What's seeded today (`smart-todo-default` preset)
+
+| Entity | Records | Spread |
+|---|---|---|
+| `sprk_todo` | 15 | 5 Today (due in 1-13h), 5 Tomorrow (due in 25-37h), 5 Future (due 3-19 days out); mix of Open / In Progress; first record pinned; priority scores 30-90 |
+
+Realistic legal-domain titles (sample): "Call client re: discovery deadlines", "Review draft motion to dismiss", "File response to interrogatories", "Quarterly conflict check sweep".
+
+See `_infra/seed/factories/sprk_todo.ts` for the source.
+
+### How to add a new entity to the seed
+
+Three files to touch:
+
+**1. Add a factory** at `_infra/seed/factories/sprk_<entity>.ts`:
+
+```typescript
+export function makeSprkMatter(overrides = {}): any {
+  return {
+    sprk_matterid: generateGuid(),
+    sprk_name: "Sample Matter",
+    sprk_status: "Open",
+    sprk_clientname: "Acme Co.",
+    sprk_openeddate: new Date().toISOString(),
+    ...overrides,
+  };
+}
+
+export function seedSprkMatters(count = 10): any[] {
+  return Array.from({ length: count }, (_, i) =>
+    makeSprkMatter({ sprk_name: `Sample Matter ${i + 1}` })
+  );
+}
+```
+
+**2. Add to a preset** at `_infra/seed/presets/<your-project>-default.ts`:
+
+```typescript
+import { seedSprkTodos } from "../factories/sprk_todo";
+import { seedSprkMatters } from "../factories/sprk_matter";
+
+export function yourProjectDefault() {
+  return {
+    records: {
+      sprk_todo: seedSprkTodos(15),
+      sprk_matter: seedSprkMatters(5),
+    },
+  };
+}
+```
+
+**3. Register in `_infra/seed/index.ts`** — add a `case` to the `createSeed` switch returning your preset.
+
+### How to override seed data at mount time
+
+For a specific scenario (testing empty state, error state, single-record edge case) — no need to write a new preset. Override in `src/main.tsx`:
+
+```tsx
+installMocks({
+  seed: {
+    records: {
+      sprk_todo: [],   // empty state — exercises "No To Dos" zero-state UI
+    },
+  },
+  verbose: true,
+});
+```
+
+OR for a single high-priority pinned record:
+
+```tsx
+import { makeSprkTodo } from "../../../_infra/seed/factories/sprk_todo";
+
+installMocks({
+  seed: {
+    records: {
+      sprk_todo: [
+        makeSprkTodo({
+          sprk_name: "URGENT: Court filing deadline 5pm",
+          sprk_priorityscore: 100,
+          sprk_pinned: true,
+          sprk_duedate: new Date(Date.now() + 2 * 3600 * 1000).toISOString(),
+        }),
+      ],
+    },
+  },
+});
+```
+
+Hot-reload picks up edits to `src/main.tsx` — no rebuild needed.
+
+### How to mutate seed data live
+
+The mock store IS mutable. Wizards + drag-drop persist to it. Calls visible in DevTools console (with `verbose: true`). On browser refresh, the store re-seeds from the preset — that's the boundary between "harness iteration" and "real persistence" (which requires master-deploy).
+
+---
+
 ## Two modes — pick the right one for your work
 
 | Mode | Use when | Where it lives |

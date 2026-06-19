@@ -51,6 +51,12 @@ import {
 } from "@fluentui/react-components";
 import { SmartTodoWidget } from "@spaarke/smart-todo-components";
 import { SmartTodoApp } from "@spaarke/smart-todo-app";
+import { CreateTodoWizard } from "@spaarke/ui-components";
+import {
+  createXrmDataService,
+  createXrmNavigationService,
+} from "@spaarke/ui-components/utils";
+import { authenticatedFetch } from "@spaarke/auth";
 
 const useStyles = makeStyles({
   page: {
@@ -141,6 +147,21 @@ export function App(): React.ReactElement {
   const webApi = React.useMemo(() => getMockedWebApi(), []);
   const dataverseService = React.useMemo(() => makeMockedDataverseService(), []);
 
+  // Wizard launched by Widget tab's "+ New" → CreateTodoWizard from
+  // @spaarke/ui-components. The wizard's data + nav services read window.Xrm
+  // (installed by installMocks). The createXrm* adapters return null when
+  // Xrm is absent, but that's not the case here.
+  const wizardDataService = React.useMemo(() => createXrmDataService(), []);
+  const wizardNavigationService = React.useMemo(
+    () => createXrmNavigationService(),
+    [],
+  );
+  const [wizardOpen, setWizardOpen] = React.useState(false);
+  const resolveMockSpeContainerId = React.useCallback(
+    async (): Promise<string> => "00000000-0000-0000-0000-000000000abc",
+    [],
+  );
+
   // Refetch handle exposed by the widget — captured here so the test page
   // could surface a manual "refetch" button if needed.
   const refetchRef = React.useRef<(() => void) | null>(null);
@@ -159,10 +180,19 @@ export function App(): React.ReactElement {
     console.log("[smart-todo-r4-uat] onOpenTodo", { todoId });
   }, []);
 
-  // Add handler — production wiring opens the CreateTodo wizard; here we log.
+  // Add handler — opens the production CreateTodoWizard so you can walk
+  // through the create flow visually. The mock Xrm.WebApi will accept the
+  // createRecord call and persist the new sprk_todo in the in-memory store;
+  // call refetch() (exposed by the widget below) to see the new item.
   const onAddTodo = React.useCallback(() => {
-    // eslint-disable-next-line no-console
-    console.log("[smart-todo-r4-uat] onAddTodo (would launch CreateTodo wizard)");
+    setWizardOpen(true);
+  }, []);
+  const onWizardClose = React.useCallback(() => {
+    setWizardOpen(false);
+    // After the wizard closes (success or cancel), refetch so any newly-created
+    // todo shows up in the widget. Production uses BroadcastChannel for this;
+    // here we just call the refetch directly.
+    refetchRef.current?.();
   }, []);
 
   const onTabSelect = React.useCallback(
@@ -213,6 +243,19 @@ export function App(): React.ReactElement {
           <SmartTodoApp />
         </section>
       )}
+
+      {/* CreateTodoWizard — opened by Widget "+ New". Mounted at App level so
+          it persists across tab switches (the user's wizard progress isn't
+          lost if they switch tabs mid-flow). */}
+      <CreateTodoWizard
+        open={wizardOpen}
+        onClose={onWizardClose}
+        dataService={wizardDataService}
+        navigationService={wizardNavigationService}
+        authenticatedFetch={authenticatedFetch}
+        bffBaseUrl=""
+        resolveSpeContainerId={resolveMockSpeContainerId}
+      />
     </div>
   );
 }
