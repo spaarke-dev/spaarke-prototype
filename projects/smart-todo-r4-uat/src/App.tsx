@@ -109,7 +109,9 @@ const useStyles = makeStyles({
     overflow: "hidden",
   },
   widgetTitle: {
-    marginBottom: tokens.spacingVerticalS,
+    maxWidth: "1200px",
+    margin: `0 auto ${tokens.spacingVerticalS}`,
+    padding: `0 ${tokens.spacingHorizontalS}`,
   },
 });
 
@@ -232,8 +234,9 @@ export function App(): React.ReactElement {
       </div>
 
       {surface === "widget" ? (
+        // Title is now rendered INSIDE the widget (titleRow) per UAT 2026-06-19
+        // chrome uniformity. No harness-level title needed.
         <section className={s.widgetFrame}>
-          <Title3 className={s.widgetTitle}>Smart To Do — Widget</Title3>
           <SmartTodoWidget
             webApi={webApi}
             dataverseService={dataverseService}
