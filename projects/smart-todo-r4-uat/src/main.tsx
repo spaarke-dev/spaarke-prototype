@@ -20,6 +20,11 @@ installMocks({
   seed: createSeed("smart-todo-default"),
   verbose: true,
   broadcast: true,
+  // UAT 2026-06-19 — persist the mock store to localStorage so pin moves,
+  // drag-drop, and quick-creates survive harness refreshes (simulates
+  // production Dataverse persistence). To reset to the seed, clear:
+  //   localStorage.removeItem("spaarke-prototype/smart-todo-r4-uat/store")
+  persistKey: "spaarke-prototype/smart-todo-r4-uat/store",
 });
 
 // 2. Mount React.

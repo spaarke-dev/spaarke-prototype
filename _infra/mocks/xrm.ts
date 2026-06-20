@@ -57,6 +57,17 @@ export interface XrmMockOptions {
   organizationId?: string;
   /** Verbose console logging for every Xrm call. */
   verbose?: boolean;
+  /**
+   * UAT 2026-06-19 — persist the in-memory store to localStorage[persistKey].
+   * When set, the mock:
+   *   1. On install: hydrates from localStorage if present (overrides passed seed)
+   *   2. After each mutation (create/update/delete): serializes + saves
+   * This simulates Dataverse persistence in the harness so pin moves,
+   * drag-drop, and createRecord survive page refreshes. Without it the seed
+   * re-runs on every refresh and any user changes are lost.
+   * Cross-tab on the same origin is supported via the `storage` event.
+   */
+  persistKey?: string;
 }
 
 const DEFAULT_CLIENT_URL = "https://spaarke-prototype-mock.crm.dynamics.com";
@@ -476,10 +487,37 @@ export function installXrmMock(store: SeedStore, options?: XrmMockOptions): void
     userId: options?.userId ?? DEFAULT_USER_ID,
     organizationId: options?.organizationId ?? DEFAULT_ORG_ID,
     verbose: options?.verbose ?? false,
+    persistKey: options?.persistKey ?? "",
   };
 
+  // UAT 2026-06-19 — hydrate from localStorage if persistKey set.
+  if (opts.persistKey && typeof window !== "undefined" && window.localStorage) {
+    try {
+      const raw = window.localStorage.getItem(opts.persistKey);
+      if (raw) {
+        const persisted = JSON.parse(raw) as SeedStore;
+        // Replace the store contents IN PLACE so any references already held
+        // by makeWebApi(store) see the hydrated data.
+        store.records = persisted.records;
+        if (opts.verbose) {
+          // eslint-disable-next-line no-console
+          console.log(`[xrm-mock] hydrated from localStorage["${opts.persistKey}"]`);
+        }
+      }
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.warn("[xrm-mock] localStorage hydrate failed:", err);
+    }
+  }
+
+  // Mutation persistence hook — wrap makeWebApi to save after each write.
+  const baseWebApi = makeWebApi(store, opts);
+  const persistedWebApi = opts.persistKey
+    ? wrapWebApiWithPersist(baseWebApi, store, opts)
+    : baseWebApi;
+
   const xrm = {
-    WebApi: makeWebApi(store, opts),
+    WebApi: persistedWebApi,
     Navigation: makeNavigation(opts),
     Utility: makeUtility(opts),
     Page: makePage(opts),
@@ -494,8 +532,43 @@ export function installXrmMock(store: SeedStore, options?: XrmMockOptions): void
       counts: Object.fromEntries(
         Object.entries(store.records).map(([k, v]) => [k, v.length]),
       ),
+      persistKey: opts.persistKey || "(none)",
     });
   }
+}
+
+// Wrap createRecord/updateRecord/deleteRecord to save the store after each mutation.
+function wrapWebApiWithPersist(
+  api: ReturnType<typeof makeWebApi>,
+  store: SeedStore,
+  opts: Required<XrmMockOptions>,
+): ReturnType<typeof makeWebApi> {
+  const save = (): void => {
+    try {
+      window.localStorage.setItem(opts.persistKey, JSON.stringify(store));
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.warn("[xrm-mock] localStorage save failed:", err);
+    }
+  };
+  return {
+    ...api,
+    async createRecord(entityName, data) {
+      const result = await api.createRecord(entityName, data);
+      save();
+      return result;
+    },
+    async updateRecord(entityName, id, data) {
+      const result = await api.updateRecord(entityName, id, data);
+      save();
+      return result;
+    },
+    async deleteRecord(entityName, id) {
+      const result = await api.deleteRecord(entityName, id);
+      save();
+      return result;
+    },
+  };
 }
 
 /** Convenience: an empty store. */

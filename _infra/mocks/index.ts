@@ -32,12 +32,21 @@ export interface InstallMocksOptions {
   auth?: AuthMockOptions;
   /** If true, install the BroadcastChannel logging wrapper. */
   broadcast?: boolean;
+  /**
+   * UAT 2026-06-19 — when set, persist mock store mutations to
+   * localStorage[persistKey]. Hydrates from localStorage on install
+   * (overrides the passed seed). Lets pin moves, drag-drop, and
+   * createRecord survive harness refreshes. Recommended for harnesses
+   * that want production-like persistence behavior.
+   */
+  persistKey?: string;
 }
 
 export function installMocks(options?: InstallMocksOptions): void {
   const verbose = options?.verbose ?? false;
   installXrmMock(options?.seed ?? { records: {} }, {
     verbose,
+    persistKey: options?.persistKey,
     ...options?.xrm,
   });
   installAuthMock({ verbose, ...options?.auth });
