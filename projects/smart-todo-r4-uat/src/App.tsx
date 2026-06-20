@@ -182,11 +182,29 @@ export function App(): React.ReactElement {
   // we just display it as a meta line for visibility).
   const [badgeCount, setBadgeCount] = React.useState(0);
 
-  // Open handler — production wiring dispatches the openTodo launch context;
-  // here we just log so the dev can see which item would have opened.
+  // UAT 2026-06-19 — Widget card click → open the Code Page modal.
+  //
+  // Production: the LegalWorkspace widget shim navigates to the SmartTodo
+  // Code Page URL with `?action=openTodo&todoId=<guid>`. The Code Page's
+  // useLaunchContext parses those params at mount and auto-opens
+  // SmartTodoModal on the requested record.
+  //
+  // Harness: we simulate the same flow inline — set URL params, switch tab,
+  // remount SmartTodoApp via a key bump so useLaunchContext re-reads.
+  const [codePageKey, setCodePageKey] = React.useState(0);
   const onOpenTodo = React.useCallback((todoId?: string) => {
-    // eslint-disable-next-line no-console
-    console.log("[smart-todo-r4-uat] onOpenTodo", { todoId });
+    if (!todoId) {
+      // No selection → just switch to Code Page at default view
+      setSurface("app");
+      return;
+    }
+    // Push URL params + remount SmartTodoApp so useLaunchContext catches the action.
+    const url = new URL(window.location.href);
+    url.searchParams.set("action", "openTodo");
+    url.searchParams.set("todoId", todoId);
+    window.history.replaceState({}, "", url.toString());
+    setCodePageKey((k) => k + 1);
+    setSurface("app");
   }, []);
 
   // Add handler — opens the production CreateTodoWizard so you can walk
@@ -250,7 +268,10 @@ export function App(): React.ReactElement {
         </section>
       ) : (
         <section className={s.appFrame}>
-          <SmartTodoApp />
+          {/* key prop forces remount when widget triggers openTodo, so
+              useLaunchContext re-reads window.location.search and opens
+              the modal on the requested record. */}
+          <SmartTodoApp key={codePageKey} />
         </section>
       )}
 
