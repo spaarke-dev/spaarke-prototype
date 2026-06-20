@@ -37,6 +37,9 @@ const STATUS_IN_PROGRESS = 659490001;
 // const STATUS_COMPLETED = 659490000; // not used in seed (would be statecode=1)
 
 const PROTOTYPE_USER_ID = "00000000-0000-0000-0000-000000000001";
+// UAT 2026-06-19 — sprk_todo.sprk_assignedto migrated to sprk_contact lookup.
+// Seed records use the canonical contact GUID linked to the prototype user.
+const PROTOTYPE_CONTACT_ID = "00000000-0000-0000-0000-0000000000c0";
 
 export interface SprkTodoOverrides {
   sprk_name?: string;
@@ -102,10 +105,12 @@ export function makeSprkTodo(overrides: SprkTodoOverrides = {}): any {
     sprk_regardinginvoice: overrides.sprk_regardinginvoice ?? null,
     sprk_regardingworkassignment: overrides.sprk_regardingworkassignment ?? null,
     ownerid: overrides.ownerid ?? PROTOTYPE_USER_ID,
-    // R4-031: Code Page query filters by sprk_assignedto. Default to the same
-    // GUID as ownerid so seed records appear in BOTH the widget (filters by
-    // ownerid) and the SmartTodoApp Code Page (filters by assignedto).
-    sprk_assignedto: overrides.sprk_assignedto ?? PROTOTYPE_USER_ID,
+    // UAT 2026-06-19 — sprk_assignedto migrated to sprk_contact lookup.
+    // Default to PROTOTYPE_CONTACT_ID (which links back to the prototype
+    // systemuser via sprk_contact.sprk_systemuser). Widget + Code Page
+    // resolve their "Assigned to Me" filter via useCurrentContactId →
+    // returns this contact ID → filter matches all seed todos.
+    sprk_assignedto: overrides.sprk_assignedto ?? PROTOTYPE_CONTACT_ID,
     createdon: overrides.createdon ?? now.toISOString(),
     modifiedon: overrides.modifiedon ?? now.toISOString(),
   };

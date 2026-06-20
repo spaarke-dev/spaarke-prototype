@@ -14,11 +14,16 @@
  */
 
 import { seedSprkTodos } from "../factories/sprk_todo";
+import { seedSprkContacts } from "../factories/sprk_contact";
 import type { SeedStore } from "../../mocks/xrm";
 
 export function smartTodoDefault(): SeedStore {
   return {
     records: {
+      // UAT 2026-06-19 — seed sprk_contact for the assigned-to migration.
+      // The widget + Code Page resolve current user → sprk_contact at mount
+      // via useCurrentContactId; this seed makes that resolution succeed.
+      sprk_contact: seedSprkContacts(),
       sprk_todo: seedSprkTodos(15),
     },
   };
