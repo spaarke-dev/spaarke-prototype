@@ -106,6 +106,28 @@ export const sharedLibsAlias: Record<string, string> = {
     "src/client/shared/Spaarke.AI.Widgets/src/index.ts",
   ),
 
+  // ── Daily Briefing peer package (spaarke-daily-update-service-r5 task 020) ──
+  // Subpath alias MUST come before the bare alias (Vite matches longest key).
+  "@spaarke/daily-briefing-components/components": path.join(
+    SPAARKE_ROOT,
+    "src/client/shared/Spaarke.DailyBriefing.Components/src/components/index.ts",
+  ),
+  "@spaarke/daily-briefing-components": path.join(
+    SPAARKE_ROOT,
+    "src/client/shared/Spaarke.DailyBriefing.Components/src/index.ts",
+  ),
+
+  // ── Communication Code Page (email-communication-solution-r4 W4) ──
+  // Logical aliases for the harness (not published packages). Subpath BEFORE bare.
+  "@spaarke/communication-page/types": path.join(
+    SPAARKE_ROOT,
+    "src/client/code-pages/CommunicationPage/src/types/communication.ts",
+  ),
+  "@spaarke/communication-page": path.join(
+    SPAARKE_ROOT,
+    "src/client/code-pages/CommunicationPage/src/components/CommunicationLayout.tsx",
+  ),
+
   // ── Auth: MOCKED (prototype-only) ──
   // Maps to _infra/mocks/auth.ts so consumers of `@spaarke/auth` get the
   // mock authenticatedFetch / useAuth / initAuth / resolveRuntimeConfig.
@@ -130,8 +152,11 @@ export const transpileSharedLibPaths: string[] = [
   path.join(SPAARKE_ROOT, "src/client/shared/Spaarke.Events.Components/src/**/*.{ts,tsx}"),
   path.join(SPAARKE_ROOT, "src/client/shared/Spaarke.AI.Widgets/src/**/*.{ts,tsx}"),
   path.join(SPAARKE_ROOT, "src/client/shared/Spaarke.SdapClient/src/**/*.{ts,tsx}"),
+  path.join(SPAARKE_ROOT, "src/client/shared/Spaarke.DailyBriefing.Components/src/**/*.{ts,tsx}"),
   // For mounting actual Code Pages (SmartTodo Code Page sources):
   path.join(SPAARKE_ROOT, "src/solutions/SmartTodo/src/**/*.{ts,tsx}"),
+  // Communication Code Page (email-communication-solution-r4 W4):
+  path.join(SPAARKE_ROOT, "src/client/code-pages/CommunicationPage/src/**/*.{ts,tsx}"),
 ];
 
 /**
