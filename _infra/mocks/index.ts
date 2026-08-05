@@ -66,6 +66,7 @@ export {
   type RouteHandler,
 } from "./auth";
 export { installBroadcastLogger, uninstallBroadcastLogger } from "./broadcast";
+export { MockDataverseClient, type MockDataverseClientOptions } from "./dataverseClient";
 export {
   makePcfContext,
   makeDatasetParameter,

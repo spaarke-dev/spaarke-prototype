@@ -76,6 +76,15 @@ export const sharedLibsAlias: Record<string, string> = {
     SPAARKE_ROOT,
     "src/client/shared/Spaarke.UI.Components/src/services/index.ts",
   ),
+  // Direct-path import of the DataGrid framework component — bypasses the bare
+  // `@spaarke/ui-components` barrel (which drags lexical / pdfjs / mammoth / d3 /
+  // applicationinsights via its full index). Harnesses that only need the grid
+  // (e.g. email-communication-intelligence-r2-uat's reconciliation grid) import
+  // from this subpath instead of the barrel.
+  "@spaarke/ui-components/DataGrid": path.join(
+    SPAARKE_ROOT,
+    "src/client/shared/Spaarke.UI.Components/src/components/DataGrid/DataGrid.tsx",
+  ),
   "@spaarke/ui-components": path.join(
     SPAARKE_ROOT,
     "src/client/shared/Spaarke.UI.Components/src/index.ts",
@@ -128,6 +137,27 @@ export const sharedLibsAlias: Record<string, string> = {
     "src/client/code-pages/CommunicationPage/src/components/CommunicationLayout.tsx",
   ),
 
+  // ── @spaarke/communication-components (email-communication-solution-r5) ──
+  // Real npm-style package (`src/client/shared/Spaarke.Communication.Components`)
+  // with an `exports` map — mirror its subpaths here. Subpath aliases BEFORE
+  // the bare alias. `/components` (Layer-2 presentational: EmailWorkspace,
+  // EmailConnectionsReview, etc.) deliberately does NOT pull in `/widgets`
+  // (which needs `@microsoft/signalr` for CommunicationsWorkspaceWidget) —
+  // harnesses that only need the reading-pane surfaces should import from
+  // this subpath, not the bare package, to avoid that extra dependency.
+  "@spaarke/communication-components/logic/connections": path.join(
+    SPAARKE_ROOT,
+    "src/client/shared/Spaarke.Communication.Components/src/logic/connections/index.ts",
+  ),
+  "@spaarke/communication-components/components": path.join(
+    SPAARKE_ROOT,
+    "src/client/shared/Spaarke.Communication.Components/src/components/index.ts",
+  ),
+  "@spaarke/communication-components": path.join(
+    SPAARKE_ROOT,
+    "src/client/shared/Spaarke.Communication.Components/src/index.ts",
+  ),
+
   // ── Auth: MOCKED (prototype-only) ──
   // Maps to _infra/mocks/auth.ts so consumers of `@spaarke/auth` get the
   // mock authenticatedFetch / useAuth / initAuth / resolveRuntimeConfig.
@@ -157,6 +187,8 @@ export const transpileSharedLibPaths: string[] = [
   path.join(SPAARKE_ROOT, "src/solutions/SmartTodo/src/**/*.{ts,tsx}"),
   // Communication Code Page (email-communication-solution-r4 W4):
   path.join(SPAARKE_ROOT, "src/client/code-pages/CommunicationPage/src/**/*.{ts,tsx}"),
+  // @spaarke/communication-components (email-communication-solution-r5):
+  path.join(SPAARKE_ROOT, "src/client/shared/Spaarke.Communication.Components/src/**/*.{ts,tsx}"),
 ];
 
 /**
