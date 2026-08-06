@@ -1,0 +1,50 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "useDefineForClassFields": true,
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "noFallthroughCasesInSwitch": true,
+    "baseUrl": ".",
+    "paths": {
+      "@spaarke/ui-components/ActionCardRow": [
+        "../../../spaarke-wt-SPA-external-access-platform-r2/src/client/shared/Spaarke.UI.Components/src/components/WorkspaceShell/ActionCardRow.tsx"
+      ],
+      "@spaarke/ui-components/ActionCard": [
+        "../../../spaarke-wt-SPA-external-access-platform-r2/src/client/shared/Spaarke.UI.Components/src/components/WorkspaceShell/ActionCard.tsx"
+      ],
+      "@spaarke/ui-components/ThemeToggle": [
+        "../../../spaarke-wt-SPA-external-access-platform-r2/src/client/shared/Spaarke.UI.Components/src/components/ThemeToggle/index.ts"
+      ],
+      "@spaarke/ui-components/useTheme": [
+        "../../../spaarke-wt-SPA-external-access-platform-r2/src/client/shared/Spaarke.UI.Components/src/hooks/useTheme.ts"
+      ],
+      "@spaarke/ui-components/WizardModal": [
+        "../../../spaarke-wt-SPA-external-access-platform-r2/src/client/shared/Spaarke.UI.Components/src/components/SprkModal/presets/WizardModal.tsx"
+      ],
+      "@spaarke/ui-components/FormModal": [
+        "../../../spaarke-wt-SPA-external-access-platform-r2/src/client/shared/Spaarke.UI.Components/src/components/SprkModal/presets/FormModal.tsx"
+      ],
+      "@spaarke/ui-components/PreviewModal": [
+        "../../../spaarke-wt-SPA-external-access-platform-r2/src/client/shared/Spaarke.UI.Components/src/components/SprkModal/presets/PreviewModal.tsx"
+      ],
+      "@spaarke/ui-components/ConfirmModal": [
+        "../../../spaarke-wt-SPA-external-access-platform-r2/src/client/shared/Spaarke.UI.Components/src/components/SprkModal/presets/ConfirmModal.tsx"
+      ],
+      "@spaarke/ui-components/BrowseModal": [
+        "../../../spaarke-wt-SPA-external-access-platform-r2/src/client/shared/Spaarke.UI.Components/src/components/SprkModal/presets/BrowseModal.tsx"
+      ]
+    }
+  },
+  "include": ["src"]
+}
