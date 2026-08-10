@@ -16,8 +16,14 @@
  *  12 "Undo changes" before save (e.g. un-associate, leave on the list)
  *  13 partial reconciliation stays on the list with a "what's left" indicator
  *
- * Production still swaps: shell → RecordNavigationModalShell · reader → TipTap +
- * CitationResolver · Related-to → EmailConnectionsReview · modals → SprkModal.
+ * v5 layout pass (owner, 2026-08-10) — see notes/pillar-e-reconciliation-ux-requirements.md §A:
+ *  A4 larger modal (more real estate for email + attachments)
+ *  A5 modern thin scrollbar (reader + tab panels)
+ *  A6 50/50 left/right with a horizontal manual drag-resize splitter
+ *  A1 standard modal · A2 shared UI components · A3 Fluent-compliant (production build)
+ *
+ * Production still swaps: shell → SprkModal/BrowseModal (size xl/full) · reader → TipTap +
+ * CitationResolver · Related-to → EmailConnectionsReview · split → PanelSplitter · scroll → ModalScrollArea.
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -70,9 +76,77 @@ function docFor(item: any): Doc {
   if (subj.includes("nda") || subj.includes("acquisition")) {
     const att = "Henderson-NDA-v3.docx";
     return { ...base, cc: "paralegal@spaarke.com",
-      triage: "High priority · Deal correspondence · proposes attorney + stage updates and an NDA follow-up.",
-      bodyParas: ["Hi team,", "Following our call, we've moved into final negotiation of terms on the Henderson acquisition.", "Please see the revised NDA attached and let me know if the redlines look right."],
-      attachments: [{ name: att, paras: ["MUTUAL NON-DISCLOSURE AGREEMENT", "This Agreement is entered into as of the date of last signature by the parties.", "For administrative efficiency, please route all filings to Jordan Marlowe going forward.", "The parties intend to get the revised NDA back to opposing counsel this week."] }],
+      triage: "High priority · Deal correspondence · long negotiation thread with four attachments; proposes attorney + stage updates and an NDA follow-up.",
+      // (scroll demo) long threaded reply chain — body ¶1 keeps the cited "final negotiation of terms"
+      bodyParas: [
+        "Hi team,",
+        "Following our call, we've moved into final negotiation of terms on the Henderson acquisition. Please see the revised NDA attached and let me know if the redlines look right.",
+        "A few specifics from opposing counsel's markup are worth flagging before we respond — the full thread and all four attachments are below.",
+        "Best,",
+        "Dana",
+        "",
+        "— — — — — — — — — — — — — — — — — — — — — —",
+        "On Aug 3, 2026, at 9:14 AM, Counsel <counsel@hendersonlaw.com> wrote:",
+        "> Thanks Dana. Attaching our redline of the mutual NDA (v3), the two schedules, and the signature packet.",
+        "> Two substantive points: (1) we've narrowed the definition of Confidential Information in §1; (2) the term is now three years rather than five.",
+        "> Please route all filings to Jordan Marlowe going forward — our prior contact has left the matter.",
+        "> We'd like the revised NDA back to opposing counsel this week if at all possible.",
+        "",
+        "> On Aug 1, 2026, at 4:52 PM, Dana Alvarez <dana@spaarke.com> wrote:",
+        ">> Understood. We'll turn the redlines around quickly. Can you confirm the governing-law clause stays Delaware?",
+        ">> Also flagging that diligence checklist item 7 (IP assignment) is still open on our side.",
+        "",
+        ">> On Jul 30, 2026, at 11:03 AM, Counsel <counsel@hendersonlaw.com> wrote:",
+        ">>> Governing law stays Delaware. On item 7, we'll send the IP assignment schedule under separate cover.",
+        ">>> Attaching the first-pass NDA and the diligence index for your review.",
+        "",
+        ">>> On Jul 28, 2026, at 8:20 AM, Dana Alvarez <dana@spaarke.com> wrote:",
+        ">>>> Kicking off the NDA exchange for the Henderson acquisition. Standard mutual terms; we'll send our paper by end of day.",
+        ">>>> Looping in the paralegal team for filing and calendaring. Thanks all.",
+      ],
+      // (scroll demo) four attachments; first doc keeps paras 0–3 so the field/task citations still resolve
+      attachments: [
+        { name: att, paras: [
+          "MUTUAL NON-DISCLOSURE AGREEMENT",
+          "This Agreement is entered into as of the date of last signature by the parties.",
+          "For administrative efficiency, please route all filings to Jordan Marlowe going forward.",
+          "The parties intend to get the revised NDA back to opposing counsel this week.",
+          "1. CONFIDENTIAL INFORMATION. “Confidential Information” means any non-public information disclosed by one party to the other, whether orally, in writing, or by inspection, that is designated as confidential or reasonably should be understood to be confidential.",
+          "2. OBLIGATIONS. The Receiving Party shall hold the Confidential Information in strict confidence and shall not disclose it to any third party without the prior written consent of the Disclosing Party.",
+          "3. TERM. The obligations of this Agreement shall survive for a period of three (3) years from the date of disclosure. [redline: reduced from five (5) years.]",
+          "4. GOVERNING LAW. This Agreement shall be governed by the laws of the State of Delaware, without regard to its conflict-of-laws principles.",
+          "5. NO LICENSE. Nothing in this Agreement grants any license under any patent, copyright, or other intellectual property right.",
+          "6. RETURN OF MATERIALS. Upon request, each party shall promptly return or destroy all Confidential Information of the other party.",
+          "7. REMEDIES. The parties agree that monetary damages may be inadequate and that either party may seek injunctive relief for any breach.",
+          "IN WITNESS WHEREOF, the parties have executed this Agreement as of the Effective Date.",
+        ] },
+        { name: "Schedule-A-Confidential-Info.pdf", paras: [
+          "SCHEDULE A — CATEGORIES OF CONFIDENTIAL INFORMATION",
+          "A.1  Financial models, projections, and the diligence data-room index.",
+          "A.2  Customer lists, pricing, and contract terms for the acquired entity.",
+          "A.3  Source code, technical designs, and product roadmaps.",
+          "A.4  Personnel records and compensation data disclosed during integration planning.",
+          "A.5  Any analysis, notes, or derivatives prepared by the Receiving Party containing the foregoing.",
+        ] },
+        { name: "Diligence-Index-v2.pdf", paras: [
+          "DILIGENCE INDEX — HENDERSON ACQUISITION (MAT-10231)",
+          "Item 1 — Corporate formation documents ............ COMPLETE",
+          "Item 2 — Capitalization table ..................... COMPLETE",
+          "Item 3 — Material contracts (top 20 by value) ..... IN REVIEW",
+          "Item 4 — Litigation and disputes summary .......... COMPLETE",
+          "Item 5 — Employee benefit plans ................... IN REVIEW",
+          "Item 6 — Real property and leases ................. COMPLETE",
+          "Item 7 — Intellectual property assignment ......... OPEN — schedule to follow under separate cover.",
+          "Item 8 — Regulatory approvals and filings ......... IN REVIEW",
+        ] },
+        { name: "Signature-Packet.pdf", paras: [
+          "SIGNATURE PACKET",
+          "Please execute where indicated and return all pages.",
+          "Disclosing Party: Henderson Group, Inc.   ____________________   Date: __________",
+          "Receiving Party: Spaarke Legal, LLP      ____________________   Date: __________",
+          "Notary block and witness signatures appear on the following page.",
+        ] },
+      ],
       fields: [
         { field: "Responsible Attorney", current: "— (empty)", proposed: "J. Marlowe", confidence: 71, cite: { source: att, para: 2, quoted: "please route all filings to Jordan Marlowe going forward", label: `${att} ¶3` } },
         { field: "Deal Stage", current: "Diligence", proposed: "Negotiation", confidence: 63, cite: { source: "body", para: 1, quoted: "final negotiation of terms", label: "Email body ¶2" } },
@@ -119,14 +193,17 @@ const useStyles = makeStyles({
   relCell: { display: "inline-flex", flexDirection: "column", rowGap: "2px" },
   relLine: { display: "inline-flex", alignItems: "center", columnGap: "4px" },
   pendHint: { fontSize: tokens.fontSizeBase200, color: tokens.colorPaletteDarkOrangeForeground1 },
-  shell: { width: "94vw", maxWidth: "1300px", height: "90vh", maxHeight: "880px", padding: 0, display: "flex", flexDirection: "column", overflow: "hidden" },
+  // (A4) larger modal — more real estate for the email + attachment reader
+  shell: { width: "97vw", maxWidth: "1680px", height: "95vh", maxHeight: "1080px", padding: 0, display: "flex", flexDirection: "column", overflow: "hidden" },
   shellHead: { display: "flex", alignItems: "center", columnGap: tokens.spacingHorizontalS, padding: tokens.spacingVerticalS + " " + tokens.spacingHorizontalL, borderBottom: `1px solid ${tokens.colorNeutralStroke2}`, backgroundColor: tokens.colorNeutralBackground2 },
   counter: { fontVariantNumeric: "tabular-nums", color: tokens.colorNeutralForeground2, minWidth: "64px" },
   shellTitle: { fontWeight: tokens.fontWeightSemibold, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   progress: { display: "flex", columnGap: "6px", marginRight: tokens.spacingHorizontalS },
-  shellBody: { flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "1.2fr 1fr" },
-  // reader
-  reading: { borderRight: `1px solid ${tokens.colorNeutralStroke2}`, padding: tokens.spacingHorizontalL, overflow: "auto", backgroundColor: tokens.colorNeutralBackground3 },
+  // (A6) 50/50 split via flex + a draggable vertical splitter
+  shellBody: { flex: 1, minHeight: 0, display: "flex", position: "relative" },
+  splitter: { flexShrink: 0, width: "6px", cursor: "col-resize", backgroundColor: tokens.colorNeutralStroke2, transitionProperty: "background-color", transitionDuration: tokens.durationFast, ":hover": { backgroundColor: tokens.colorBrandStroke1 }, ":active": { backgroundColor: tokens.colorBrandStroke1 } },
+  // reader — (A5) modern thin scrollbar
+  reading: { padding: tokens.spacingHorizontalL, overflow: "auto", backgroundColor: tokens.colorNeutralBackground3, scrollbarWidth: "thin", scrollbarColor: `${tokens.colorNeutralStroke1} transparent`, "::-webkit-scrollbar": { width: "8px", height: "8px" }, "::-webkit-scrollbar-thumb": { backgroundColor: tokens.colorNeutralStroke1, borderRadius: "4px" }, "::-webkit-scrollbar-track": { backgroundColor: "transparent" } },
   emailCard: { backgroundColor: tokens.colorNeutralBackground1, border: `1px solid ${tokens.colorNeutralStroke2}`, borderRadius: tokens.borderRadiusMedium, padding: tokens.spacingHorizontalL, boxShadow: tokens.shadow2 },
   emailHdr: { display: "flex", flexDirection: "column", rowGap: "2px", fontSize: tokens.fontSizeBase200, color: tokens.colorNeutralForeground2 },
   addrRow: { display: "flex", columnGap: "6px" },
@@ -142,7 +219,7 @@ const useStyles = makeStyles({
   docBody: { padding: tokens.spacingHorizontalL, fontFamily: "Georgia, 'Times New Roman', serif", color: tokens.colorNeutralForeground1 },
   // panel
   panel: { display: "flex", flexDirection: "column", minHeight: 0 },
-  tabBody: { flex: 1, overflow: "auto", padding: tokens.spacingHorizontalL, display: "flex", flexDirection: "column", rowGap: tokens.spacingVerticalM },
+  tabBody: { flex: 1, overflow: "auto", padding: tokens.spacingHorizontalL, display: "flex", flexDirection: "column", rowGap: tokens.spacingVerticalM, scrollbarWidth: "thin", scrollbarColor: `${tokens.colorNeutralStroke1} transparent`, "::-webkit-scrollbar": { width: "8px", height: "8px" }, "::-webkit-scrollbar-thumb": { backgroundColor: tokens.colorNeutralStroke1, borderRadius: "4px" }, "::-webkit-scrollbar-track": { backgroundColor: "transparent" } },
   footer: { display: "flex", alignItems: "center", columnGap: tokens.spacingHorizontalS, padding: tokens.spacingVerticalS + " " + tokens.spacingHorizontalL, borderTop: `1px solid ${tokens.colorNeutralStroke2}`, backgroundColor: tokens.colorNeutralBackground2 },
   spacer: { flex: 1 },
   cand: { display: "flex", alignItems: "center", justifyContent: "space-between", columnGap: tokens.spacingHorizontalM, border: `1px solid ${tokens.colorNeutralStroke2}`, borderRadius: tokens.borderRadiusMedium, padding: tokens.spacingVerticalS + " " + tokens.spacingHorizontalM },
@@ -181,6 +258,18 @@ export function App({ dvClient, configId }: AppProps): React.ReactElement {
   const [preview, setPreview] = React.useState<{ title: string; lines: string[] } | null>(null); // (4)
   const [newTask, setNewTask] = React.useState<TaskForm | null>(null);             // (10)
   const readerRef = React.useRef<HTMLDivElement>(null);
+  const bodyRef = React.useRef<HTMLDivElement>(null);
+  const [leftFrac, setLeftFrac] = React.useState(0.5); // (A6) 50/50 default, drag-resizable
+  const startSplitDrag = React.useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    const rect = bodyRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const onMove = (ev: MouseEvent) => setLeftFrac(Math.max(0.25, Math.min(0.75, (ev.clientX - rect.left) / rect.width)));
+    const onUp = () => { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); document.body.style.userSelect = ""; };
+    document.body.style.userSelect = "none";
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  }, []);
 
   React.useEffect(() => {
     let alive = true;
@@ -305,9 +394,9 @@ export function App({ dvClient, configId }: AppProps): React.ReactElement {
                 <Button appearance="subtle" icon={<Dismiss20Regular />} onClick={() => setBrowseIdx(null)} aria-label="Close" />
               </div>
 
-              <div className={s.shellBody}>
+              <div className={s.shellBody} ref={bodyRef}>
                 {/* ── left: email + document reader ── */}
-                <div className={s.reading} ref={readerRef}>
+                <div className={s.reading} ref={readerRef} style={{ flex: `0 0 ${leftFrac * 100}%`, minWidth: 0 }}>
                   {/* (2) looks like an email */}
                   <div className={s.emailCard}>
                     <div className={s.emailHdr}>
@@ -339,8 +428,11 @@ export function App({ dvClient, configId }: AppProps): React.ReactElement {
                   ))}
                 </div>
 
+                {/* (A6) draggable vertical splitter — manual horizontal resize */}
+                <div className={s.splitter} onMouseDown={startSplitDrag} role="separator" aria-orientation="vertical" aria-label="Resize reader and panel" />
+
                 {/* ── right: tabs + footer ── */}
-                <div className={s.panel}>
+                <div className={s.panel} style={{ flex: 1, minWidth: 0 }}>
                   <TabList selectedValue={tab} onTabSelect={(_e, d) => setTab(d.value as string)} style={{ paddingLeft: tokens.spacingHorizontalM, paddingTop: tokens.spacingVerticalS }}>
                     <Tab value="related">Related to {chosen ? "✓" : "•"}</Tab>
                     <Tab value="fields">Fields ({doc.fields.length})</Tab>
