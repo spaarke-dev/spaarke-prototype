@@ -39,6 +39,7 @@ import {
   Dismiss20Regular, ArrowExpand20Regular, DocumentText16Regular, Attach16Regular, Open16Regular, Add16Regular,
 } from "@fluentui/react-icons";
 import { DataGrid } from "@spaarke/ui-components/DataGrid";
+import { FormModal } from "@spaarke/ui-components/FormModal";
 
 const STATUS: Record<number, { label: string; color: "success" | "warning" | "danger" | "informative" }> = {
   100000000: { label: "Resolved", color: "success" }, 100000001: { label: "Pending review", color: "warning" },
@@ -498,20 +499,18 @@ export function App({ dvClient, configId }: AppProps): React.ReactElement {
         </DialogSurface>
       </Dialog>
 
-      {/* (10) new ad-hoc task create overlay */}
-      <Dialog open={!!newTask} onOpenChange={(_e, d) => { if (!d.open) setNewTask(null); }}>
-        <DialogSurface style={{ maxWidth: "520px" }}>
-          <div className={s.docHdr} style={{ marginBottom: 12 }}><span>New task</span><Button appearance="subtle" icon={<Dismiss20Regular />} onClick={() => setNewTask(null)} aria-label="Close" /></div>
-          <div style={{ display: "flex", flexDirection: "column", rowGap: 8 }}>
-            {newTask && renderTaskForm(newTask, (patch) => setNewTask((t) => ({ ...(t as TaskForm), ...patch })))}
-          </div>
-          <div className={s.footer} style={{ marginTop: 12, borderTop: "none" }}>
-            <span className={s.spacer} />
-            <Button appearance="secondary" onClick={() => setNewTask(null)}>Cancel</Button>
-            <Button appearance="primary" disabled={!newTask?.name} onClick={() => { if (newTask) setAdhoc((a) => ({ ...a, [curId]: [...(a[curId] ?? []), newTask] })); setNewTask(null); }}>Add task</Button>
-          </div>
-        </DialogSurface>
-      </Dialog>
+      {/* (10) new ad-hoc task create overlay — standard FormModal (ADR-050) */}
+      <FormModal
+        open={!!newTask}
+        onClose={() => setNewTask(null)}
+        onSubmit={() => { if (newTask) setAdhoc((a) => ({ ...a, [curId]: [...(a[curId] ?? []), newTask] })); setNewTask(null); }}
+        title="New task"
+        submitLabel="Add task"
+        cancelLabel="Cancel"
+        submitDisabled={!newTask?.name}
+      >
+        {newTask && renderTaskForm(newTask, (patch) => setNewTask((t) => ({ ...(t as TaskForm), ...patch })))}
+      </FormModal>
     </div>
   );
 

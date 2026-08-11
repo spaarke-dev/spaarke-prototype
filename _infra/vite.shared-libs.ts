@@ -85,6 +85,14 @@ export const sharedLibsAlias: Record<string, string> = {
     SPAARKE_ROOT,
     "src/client/shared/Spaarke.UI.Components/src/components/DataGrid/DataGrid.tsx",
   ),
+  // Direct-path import of the SprkModal FormModal preset (ADR-050) — same
+  // barrel-bypass rationale as DataGrid above: FormModal only pulls SprkModal +
+  // Fluent, so harnesses that want the standard modal can import it without
+  // dragging the full barrel's lexical / pdfjs / mammoth / d3 dependencies.
+  "@spaarke/ui-components/FormModal": path.join(
+    SPAARKE_ROOT,
+    "src/client/shared/Spaarke.UI.Components/src/components/SprkModal/presets/FormModal.tsx",
+  ),
   "@spaarke/ui-components": path.join(
     SPAARKE_ROOT,
     "src/client/shared/Spaarke.UI.Components/src/index.ts",
