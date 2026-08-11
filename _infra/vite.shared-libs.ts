@@ -93,6 +93,14 @@ export const sharedLibsAlias: Record<string, string> = {
     SPAARKE_ROOT,
     "src/client/shared/Spaarke.UI.Components/src/components/SprkModal/presets/FormModal.tsx",
   ),
+  // Direct-path import of the SprkModal WizardModal preset (ADR-050) — same
+  // barrel-bypass rationale as FormModal above: WizardModal only pulls SprkModal +
+  // Fluent, so harnesses that want the standard wizard shell can import it
+  // without dragging the full barrel's lexical / pdfjs / mammoth / d3 deps.
+  "@spaarke/ui-components/WizardModal": path.join(
+    SPAARKE_ROOT,
+    "src/client/shared/Spaarke.UI.Components/src/components/SprkModal/presets/WizardModal.tsx",
+  ),
   "@spaarke/ui-components": path.join(
     SPAARKE_ROOT,
     "src/client/shared/Spaarke.UI.Components/src/index.ts",

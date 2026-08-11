@@ -50,6 +50,7 @@ import {
 } from "@fluentui/react-icons";
 import { DataGrid } from "@spaarke/ui-components/DataGrid";
 import { FormModal } from "@spaarke/ui-components/FormModal";
+import { WizardModal } from "@spaarke/ui-components/WizardModal";
 
 const STATUS: Record<number, { label: string; color: "success" | "warning" | "danger" | "informative" }> = {
   100000000: { label: "Resolved", color: "success" }, 100000001: { label: "Pending review", color: "warning" },
@@ -509,8 +510,9 @@ export function App({ dvClient, configId }: AppProps): React.ReactElement {
                       {cands.length === 0 && !chosen && <Body1 block>No engine candidates — use manual lookup or create a new record.</Body1>}
                       {cands.map((c) => (<div key={c.name} className={s.cand}><div className={s.candMeta}><span>{c.name}</span><span className={s.candScore}>{c.entity} · {Math.round(c.confidence * 100)}% match</span></div><Button appearance="primary" size="small" onClick={() => confirmRecord(c.name)}>Confirm</Button></div>))}
                       <div className={s.lookupRow}><Field label="Look up another record" style={{ flex: 1 }}><Input value={lookup} onChange={(_e, d) => setLookup(d.value)} placeholder="Matter / Project / Service Request…" /></Field><Button disabled={!lookup} onClick={() => confirmRecord(lookup)}>Use</Button></div>
-                      {/* (E1a/E1b) New record → Quick Start chooser → mock wizard → new candidate on this list */}
-                      <Button appearance="secondary" onClick={() => setQuickStartOpen(true)}>New record</Button>
+                      {/* (E1a/E1b) New record → Quick Start chooser → mock wizard → new candidate on this list.
+                          Icon matches the "+ New task" button for create/add-button consistency. */}
+                      <Button appearance="secondary" icon={<Add16Regular />} onClick={() => setQuickStartOpen(true)}>New record</Button>
                     </>)}
 
                     {tab === "fields" && (gated ? <GateMsg /> : <>
@@ -527,7 +529,7 @@ export function App({ dvClient, configId }: AppProps): React.ReactElement {
                       })}
                       {/* (E2c) edit other fields on the confirmed record — production opens the real record form
                           (OOB navigateTo form or a record modal) for the confirmed regarding. */}
-                      <Button appearance="secondary" style={{ width: "100%" }} disabled={!chosen} onClick={() => setUpdateFieldsOpen(true)}>Update other fields</Button>
+                      <Button appearance="secondary" icon={<Add16Regular />} style={{ width: "100%" }} disabled={!chosen} onClick={() => setUpdateFieldsOpen(true)}>Update other fields</Button>
                     </>)}
 
                     {tab === "tasks" && (gated ? <GateMsg /> : <>
@@ -566,7 +568,8 @@ export function App({ dvClient, configId }: AppProps): React.ReactElement {
         </DialogSurface>
       </Dialog>
 
-      {/* (10) new ad-hoc task create overlay — standard FormModal (ADR-050) */}
+      {/* (10) new ad-hoc task create overlay — standard FormModal (ADR-050).
+          PRODUCTION: FormModal preset (shipped in TaskReconcileTab 056); OR the CreateTodoWizard surface — build decision. */}
       <FormModal
         open={!!newTask}
         onClose={() => setNewTask(null)}
@@ -579,40 +582,51 @@ export function App({ dvClient, configId }: AppProps): React.ReactElement {
         {newTask && renderTaskForm(newTask, (patch) => setNewTask((t) => ({ ...(t as TaskForm), ...patch })))}
       </FormModal>
 
-      {/* (E1b) Quick Start chooser — stacks on the open review Dialog; picking a card opens the mock wizard */}
-      <Dialog open={quickStartOpen} onOpenChange={(_e, d) => { if (!d.open) setQuickStartOpen(false); }}>
-        <DialogSurface className={s.overlayDoc}>
-          <div className={s.docHdr} style={{ marginBottom: 12 }}><span>Quick Start</span><Button appearance="subtle" icon={<Dismiss20Regular />} onClick={() => setQuickStartOpen(false)} aria-label="Close" /></div>
-          <Body1 block>Choose what to create. The new record is added to the Related-to list, ready to confirm.</Body1>
-          <div className={s.qsGrid}>
-            {WIZARD_CHOICES.map((w) => (
-              <Button key={w.entity} className={s.qsCard} onClick={() => { setQuickStartOpen(false); setWizard({ entity: w.entity, typeLabel: w.typeLabel, name: "" }); }}>
-                <strong>{w.label}</strong>
-                <Caption1 className={s.note}>{w.entity}</Caption1>
-              </Button>
-            ))}
-          </div>
-        </DialogSurface>
-      </Dialog>
-
-      {/* (E1b) simplified mock wizard — one short step; Create synthesizes the candidate on the current email */}
+      {/* (E1b) Quick Start chooser — stacks on the open review modal; picking a card opens the mock wizard.
+          Rendered in the shared FormModal preset (SprkModal + Fluent only) so the mock chrome matches the
+          design system. Attempting to import the real QuickStartModal here fails the lightweight prototype
+          build (it drags @spaarke/ai-widgets → @spaarke/ai-outputs); the plan already routes production to it.
+          PRODUCTION: opens the real QuickStartModal (src/solutions/SpaarkeAi/src/components/conversation/QuickStartModal.tsx); this mock chooser stands in for review. */}
       <FormModal
+        open={quickStartOpen}
+        onClose={() => setQuickStartOpen(false)}
+        onSubmit={() => setQuickStartOpen(false)}
+        title="Quick Start"
+        submitLabel="Close"
+        cancelLabel="Cancel"
+      >
+        <Body1 block>Choose what to create. The new record is added to the Related-to list, ready to confirm.</Body1>
+        <div className={s.qsGrid}>
+          {WIZARD_CHOICES.map((w) => (
+            <Button key={w.entity} className={s.qsCard} onClick={() => { setQuickStartOpen(false); setWizard({ entity: w.entity, typeLabel: w.typeLabel, name: "" }); }}>
+              <strong>{w.label}</strong>
+              <Caption1 className={s.note}>{w.entity}</Caption1>
+            </Button>
+          ))}
+        </div>
+      </FormModal>
+
+      {/* (E1b) simplified mock wizard — one short step; Finish synthesizes the candidate on the current email.
+          Rendered in the shared WizardModal preset (stepper sidebar + Back/Finish footer) for a realistic
+          wizard shell that matches the design system.
+          PRODUCTION: launches the real Create*Wizard code page (src/solutions/CreateMatterWizard etc.) via the Assistant surface-launch mechanism (docs/architecture/ASSISTANT-SURFACE-LAUNCH-MECHANISM.md). */}
+      <WizardModal
         open={!!wizard}
         onClose={() => setWizard(null)}
-        onSubmit={finishWizard}
         title={`Quick Start — ${wizard?.typeLabel ?? ""}`}
-        submitLabel="Create"
-        cancelLabel="Back"
-        submitDisabled={!wizard?.name}
+        steps={["Details"]}
+        active={0}
+        onBack={() => setWizard(null)}
+        onNext={finishWizard}
       >
         {wizard && (<>
           <Field label="Name / Number"><Input value={wizard.name} onChange={(_e, d) => setWizard((w) => (w ? { ...w, name: d.value } : w))} placeholder={`${wizard.typeLabel} name…`} /></Field>
           <Field label="Type"><Input value={wizard.typeLabel} disabled /></Field>
         </>)}
-      </FormModal>
+      </WizardModal>
 
-      {/* (E2c) mock record-form modal for the confirmed Related-to record — production opens the real
-          record form (OOB navigateTo or a record modal). Stacks on the open review Dialog. */}
+      {/* (E2c) mock record-form modal for the confirmed Related-to record. Kept as a FormModal preset here.
+          PRODUCTION: opens the confirmed record's real form via OOB Xrm.Navigation.navigateTo / RecordNavigationModalShell (docs/standards/MODAL-DECISION-CRITERIA.md). */}
       <FormModal
         open={updateFieldsOpen}
         onClose={() => setUpdateFieldsOpen(false)}
