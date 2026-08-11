@@ -257,6 +257,9 @@ const useStyles = makeStyles({
   // (E1b) Quick Start chooser cards
   qsGrid: { display: "flex", flexDirection: "column", rowGap: tokens.spacingVerticalS, marginTop: tokens.spacingVerticalM },
   qsCard: { display: "flex", flexDirection: "column", alignItems: "flex-start", rowGap: "2px", height: "auto", justifyContent: "flex-start", padding: tokens.spacingHorizontalL, textAlign: "left" },
+  // (E1c) pre-loaded .eml chip in the wizard's source-file step
+  fileChip: { display: "inline-flex", alignItems: "center", columnGap: tokens.spacingHorizontalS, border: `1px solid ${tokens.colorNeutralStroke2}`, borderRadius: tokens.borderRadiusMedium, padding: tokens.spacingVerticalS + " " + tokens.spacingHorizontalM, backgroundColor: tokens.colorNeutralBackground2 },
+  fileName: { fontWeight: tokens.fontWeightSemibold, color: tokens.colorNeutralForeground1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
 });
 
 export interface AppProps { dvClient: any; configId: string }
@@ -622,6 +625,18 @@ export function App({ dvClient, configId }: AppProps): React.ReactElement {
         {wizard && (<>
           <Field label="Name / Number"><Input value={wizard.name} onChange={(_e, d) => setWizard((w) => (w ? { ...w, name: d.value } : w))} placeholder={`${wizard.typeLabel} name…`} /></Field>
           <Field label="Type"><Input value={wizard.typeLabel} disabled /></Field>
+          {/* (E1c) Source file — the Create*Wizard has an upload step that seeds AI pre-populate. Launched
+              from reconciliation, it arrives with the reconciled email's .eml already loaded (in context).
+              PRODUCTION: the .eml rides the existing Assistant pass-through — QuickStartModal fileCtx.fileIds →
+              launchSurface → SurfaceHandoffEnvelope.fileIds (SPE reference, never inline binary); the wizard
+              fetches content for AI pre-populate. Reconciliation supplies the reconciled email's .eml fileId only. */}
+          <Field label="Source file (seeds AI pre-populate)">
+            <div className={s.fileChip}>
+              <Attach16Regular />
+              <span className={s.fileName}>{`${String(current?.sprk_subject ?? "email").replace(/[\\/:*?"<>|]+/g, "_").trim()}.eml`}</span>
+            </div>
+            <Caption1 className={s.note}>Loaded from the email you&apos;re reconciling</Caption1>
+          </Field>
         </>)}
       </WizardModal>
 
