@@ -22,6 +22,15 @@
  *  A6 50/50 left/right with a horizontal manual drag-resize splitter
  *  A1 standard modal · A2 shared UI components · A3 Fluent-compliant (production build)
  *
+ * v6 UAT round-2 pass (owner, 2026-08-11) — see notes/pillar-e-reconciliation-ux-requirements.md §E:
+ *  E1a  Related-to: rename "Create new & link" → "New record"
+ *  E1b  Related-to: "New record" → Quick Start modal → mock wizard → new candidate added to the list, confirmable (modal-on-modal)
+ *  E2a  Fields: rename "Accept & write" → "Accept"
+ *  E2b  Fields: editable control matches the field type (date picker / lookup affordance / text)
+ *  E2c  Fields: full-width "Update other fields" → mock record-form modal for the confirmed record (modal-on-modal)
+ *  E3a  Tasks: rename proposal "Confirm & create" → "Create"
+ *  E3b  Tasks: Assigned-to build-note only (OOB advanced-find side-pane in production; not mocked)
+ *
  * Production still swaps: shell → SprkModal/BrowseModal (size xl/full) · reader → TipTap +
  * CitationResolver · Related-to → EmailConnectionsReview · split → PanelSplitter · scroll → ModalScrollArea.
  */
@@ -37,6 +46,7 @@ import {
 import {
   PersonQuestionMark20Regular, CheckmarkCircle20Filled, ChevronLeft20Regular, ChevronRight20Regular,
   Dismiss20Regular, ArrowExpand20Regular, DocumentText16Regular, Attach16Regular, Open16Regular, Add16Regular,
+  Search16Regular,
 } from "@fluentui/react-icons";
 import { DataGrid } from "@spaarke/ui-components/DataGrid";
 import { FormModal } from "@spaarke/ui-components/FormModal";
@@ -47,6 +57,12 @@ const STATUS: Record<number, { label: string; color: "success" | "warning" | "da
 };
 const USERS = ["J. Marlowe", "R. Okoye", "P. Anand", "S. Okoye", "Unassigned"];
 const TASK_STATUS = ["Not started", "In progress", "Completed"];
+// (E1b) Quick Start wizard choices — each synthesizes a candidate of the given entity type.
+const WIZARD_CHOICES = [
+  { label: "Create Matter", typeLabel: "Matter", entity: "sprk_matter" },
+  { label: "Create Project", typeLabel: "Project", entity: "sprk_project" },
+  { label: "Create Service Request", typeLabel: "Service Request", entity: "sprk_servicerequest" },
+];
 
 interface Citation { source: string; para: number; quoted: string; label: string }
 const slug = (x: string) => x.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
@@ -237,6 +253,9 @@ const useStyles = makeStyles({
   verdicts: { display: "flex", columnGap: tokens.spacingHorizontalS, marginTop: tokens.spacingVerticalXS },
   score: { color: tokens.colorNeutralForeground3, fontSize: tokens.fontSizeBase200 },
   overlayDoc: { width: "60vw", maxWidth: "760px", maxHeight: "80vh", overflow: "auto" },
+  // (E1b) Quick Start chooser cards
+  qsGrid: { display: "flex", flexDirection: "column", rowGap: tokens.spacingVerticalS, marginTop: tokens.spacingVerticalM },
+  qsCard: { display: "flex", flexDirection: "column", alignItems: "flex-start", rowGap: "2px", height: "auto", justifyContent: "flex-start", padding: tokens.spacingHorizontalL, textAlign: "left" },
 });
 
 export interface AppProps { dvClient: any; configId: string }
@@ -258,6 +277,12 @@ export function App({ dvClient, configId }: AppProps): React.ReactElement {
   const [savedMsg, setSavedMsg] = React.useState<string | null>(null);            // (11)
   const [preview, setPreview] = React.useState<{ title: string; lines: string[] } | null>(null); // (4)
   const [newTask, setNewTask] = React.useState<TaskForm | null>(null);             // (10)
+  // (E1b) records created via the Quick Start wizard, merged into the Related-to candidate list per email
+  const [createdCandidates, setCreatedCandidates] = React.useState<Record<string, Candidate[]>>({});
+  const [quickStartOpen, setQuickStartOpen] = React.useState(false);               // (E1b) Quick Start chooser
+  const [wizard, setWizard] = React.useState<{ entity: string; typeLabel: string; name: string } | null>(null); // (E1b) mock wizard
+  const [updateFieldsOpen, setUpdateFieldsOpen] = React.useState(false);           // (E2c) record-form modal
+  const [otherFields, setOtherFields] = React.useState({ status: "Active", owner: "", reference: "", reviewDate: "" }); // (E2c) mock record fields
   const readerRef = React.useRef<HTMLDivElement>(null);
   const bodyRef = React.useRef<HTMLDivElement>(null);
   const [leftFrac, setLeftFrac] = React.useState(0.5); // (A6) 50/50 default, drag-resizable
@@ -341,8 +366,42 @@ export function App({ dvClient, configId }: AppProps): React.ReactElement {
     },
   }), [confirmed, saved, decisions, openBrowse]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const cands = current ? candidatesFor(current) : [];
+  // (E1b) engine candidates + any records created via the Quick Start wizard for this email
+  const cands = current ? [...candidatesFor(current), ...(createdCandidates[curId] ?? [])] : [];
   const gated = !chosen;
+
+  // (E1b) synthesize the wizard's new record as a confirmable candidate on the current email
+  const finishWizard = () => {
+    if (wizard && current) {
+      const cand: Candidate = { name: wizard.name || `New ${wizard.typeLabel}`, entity: wizard.entity, confidence: 1 };
+      setCreatedCandidates((m) => ({ ...m, [curId]: [...(m[curId] ?? []), cand] }));
+    }
+    setWizard(null); // review (browse-shell) Dialog stays open — this only closes the stacked wizard
+  };
+
+  // (E2b) render the editable field control to match the field's real type (mock heuristic on the field name).
+  // Production renders type-correct controls — a real date picker, option-set dropdown, and the OOB
+  // advanced-lookup side pane for lookup columns — driven by the attribute metadata, not a name heuristic.
+  const toISO = (x: string) => { const d = new Date(x); return isNaN(+d) ? "" : d.toISOString().slice(0, 10); };
+  const renderFieldControl = (f: FieldProp, key: string) => {
+    if (/date/i.test(f.field)) {
+      const dv = fieldVals[key] ?? toISO(f.proposed);
+      return <Field label="New value (editable)"><Input type="date" value={dv} onChange={(_e, d) => setFieldVals((m) => ({ ...m, [key]: d.value }))} /></Field>;
+    }
+    if (/(attorney|responsible|owner|assigned)/i.test(f.field)) {
+      const val = fieldVals[key] ?? f.proposed;
+      return (<>
+        <div className={s.lookupRow}>
+          <Field label="New value (editable)" style={{ flex: 1 }}><Input value={val} onChange={(_e, d) => setFieldVals((m) => ({ ...m, [key]: d.value }))} /></Field>
+          {/* non-functional in the mock — production opens the OOB advanced-lookup side pane */}
+          <Button icon={<Search16Regular />} disabled>Look up</Button>
+        </div>
+        <Caption1 className={s.note}>(uses the advanced-lookup side pane in production)</Caption1>
+      </>);
+    }
+    const val = fieldVals[key] ?? f.proposed;
+    return <Field label="New value (editable)"><Input value={val} onChange={(_e, d) => setFieldVals((m) => ({ ...m, [key]: d.value }))} /></Field>;
+  };
   const CiteLink = ({ cite }: { cite: Citation }) => cite.quoted ? <button className={s.citeBtn} onClick={() => jump(cite)}><DocumentText16Regular /> Source: {cite.label}</button> : null;
 
   const taskFormFor = (key: string, seed: TaskForm): TaskForm => taskVals[key] ?? seed;
@@ -358,6 +417,8 @@ export function App({ dvClient, configId }: AppProps): React.ReactElement {
         <Field label="Final due date"><Input value={form.finalDueDate} onChange={(_e, d) => onChange({ finalDueDate: d.value })} /></Field>
       </div>
       <div className={s.taskGrid}>
+        {/* (E3b) build-note only — NOT mocked here. Production replaces this dropdown with the standard
+            OOB advanced-find side-pane lookup (systemuser / team) for Assigned-to. */}
         <Field label="Assigned to"><Dropdown value={form.assignedTo} selectedOptions={[form.assignedTo]} onOptionSelect={(_e, d) => onChange({ assignedTo: String(d.optionValue) })}>{USERS.map((u) => <Option key={u} value={u}>{u}</Option>)}</Dropdown></Field>
         <Field label="Status"><Dropdown value={form.status} selectedOptions={[form.status]} onOptionSelect={(_e, d) => onChange({ status: String(d.optionValue) })}>{TASK_STATUS.map((u) => <Option key={u} value={u}>{u}</Option>)}</Dropdown></Field>
         <Field label="Completed date"><Input value={form.completedDate} onChange={(_e, d) => onChange({ completedDate: d.value })} placeholder="—" /></Field>
@@ -448,20 +509,26 @@ export function App({ dvClient, configId }: AppProps): React.ReactElement {
                       {cands.length === 0 && !chosen && <Body1 block>No engine candidates — use manual lookup or create a new record.</Body1>}
                       {cands.map((c) => (<div key={c.name} className={s.cand}><div className={s.candMeta}><span>{c.name}</span><span className={s.candScore}>{c.entity} · {Math.round(c.confidence * 100)}% match</span></div><Button appearance="primary" size="small" onClick={() => confirmRecord(c.name)}>Confirm</Button></div>))}
                       <div className={s.lookupRow}><Field label="Look up another record" style={{ flex: 1 }}><Input value={lookup} onChange={(_e, d) => setLookup(d.value)} placeholder="Matter / Project / Service Request…" /></Field><Button disabled={!lookup} onClick={() => confirmRecord(lookup)}>Use</Button></div>
-                      <Button appearance="secondary" onClick={() => confirmRecord("New matter (created)")}>Create new &amp; link</Button>
+                      {/* (E1a/E1b) New record → Quick Start chooser → mock wizard → new candidate on this list */}
+                      <Button appearance="secondary" onClick={() => setQuickStartOpen(true)}>New record</Button>
                     </>)}
 
-                    {tab === "fields" && (gated ? <GateMsg /> : doc.fields.length === 0 ? <Caption1 className={s.note}>No field proposals.</Caption1> : doc.fields.map((f, i) => {
-                      const key = `${curId}:field:${i}`; const v = decisions[key]; const val = fieldVals[key] ?? f.proposed;
-                      return (<div key={key} className={s.prop}>
-                        <div className={s.propTop}><strong>{f.field}</strong>{v ? <Badge appearance="tint" color={VERDICT[v].color}>{VERDICT[v].label}</Badge> : <span className={s.score}>confidence {f.confidence / 100}</span>}</div>
-                        <div className={s.diff}><span className={s.old}>{f.current}</span><span>→</span></div>
-                        {/* (6) editable value */}
-                        <Field label="New value (editable)"><Input value={val} onChange={(_e, d) => setFieldVals((m) => ({ ...m, [key]: d.value }))} /></Field>
-                        <CiteLink cite={f.cite} />
-                        {!v && <div className={s.verdicts}><Button size="small" appearance="primary" onClick={() => decide(key, "acc")}>Accept &amp; write</Button><Button size="small" onClick={() => decide(key, "rej")}>Reject</Button><Button size="small" onClick={() => decide(key, "hold")}>Hold</Button></div>}
-                      </div>);
-                    }))}
+                    {tab === "fields" && (gated ? <GateMsg /> : <>
+                      {doc.fields.length === 0 ? <Caption1 className={s.note}>No field proposals.</Caption1> : doc.fields.map((f, i) => {
+                        const key = `${curId}:field:${i}`; const v = decisions[key];
+                        return (<div key={key} className={s.prop}>
+                          <div className={s.propTop}><strong>{f.field}</strong>{v ? <Badge appearance="tint" color={VERDICT[v].color}>{VERDICT[v].label}</Badge> : <span className={s.score}>confidence {f.confidence / 100}</span>}</div>
+                          <div className={s.diff}><span className={s.old}>{f.current}</span><span>→</span></div>
+                          {/* (6) editable value — (E2b) control matches the field's real type */}
+                          {renderFieldControl(f, key)}
+                          <CiteLink cite={f.cite} />
+                          {!v && <div className={s.verdicts}><Button size="small" appearance="primary" onClick={() => decide(key, "acc")}>Accept</Button><Button size="small" onClick={() => decide(key, "rej")}>Reject</Button><Button size="small" onClick={() => decide(key, "hold")}>Hold</Button></div>}
+                        </div>);
+                      })}
+                      {/* (E2c) edit other fields on the confirmed record — production opens the real record form
+                          (OOB navigateTo form or a record modal) for the confirmed regarding. */}
+                      <Button appearance="secondary" style={{ width: "100%" }} disabled={!chosen} onClick={() => setUpdateFieldsOpen(true)}>Update other fields</Button>
+                    </>)}
 
                     {tab === "tasks" && (gated ? <GateMsg /> : <>
                       {allTasks.map((t, i) => {
@@ -470,7 +537,7 @@ export function App({ dvClient, configId }: AppProps): React.ReactElement {
                           <div className={s.propTop}><strong>{form.name || "(new task)"}</strong>{v ? <Badge appearance="tint" color={VERDICT[v].color}>{VERDICT[v].label}</Badge> : t.confidence ? <span className={s.score}>confidence {t.confidence / 100}</span> : <Badge appearance="outline">ad hoc</Badge>}</div>
                           {renderTaskForm(form, (patch) => setTaskField(key, patch, t))}
                           <CiteLink cite={t.cite} />
-                          {!v && <div className={s.verdicts}><Button size="small" appearance="primary" onClick={() => decide(key, "acc")}>Confirm &amp; create</Button><Button size="small" onClick={() => decide(key, "rej")}>Reject</Button><Button size="small" onClick={() => decide(key, "hold")}>Hold</Button></div>}
+                          {!v && <div className={s.verdicts}><Button size="small" appearance="primary" onClick={() => decide(key, "acc")}>Create</Button><Button size="small" onClick={() => decide(key, "rej")}>Reject</Button><Button size="small" onClick={() => decide(key, "hold")}>Hold</Button></div>}
                         </div>);
                       })}
                       {/* (10) + New task */}
@@ -510,6 +577,54 @@ export function App({ dvClient, configId }: AppProps): React.ReactElement {
         submitDisabled={!newTask?.name}
       >
         {newTask && renderTaskForm(newTask, (patch) => setNewTask((t) => ({ ...(t as TaskForm), ...patch })))}
+      </FormModal>
+
+      {/* (E1b) Quick Start chooser — stacks on the open review Dialog; picking a card opens the mock wizard */}
+      <Dialog open={quickStartOpen} onOpenChange={(_e, d) => { if (!d.open) setQuickStartOpen(false); }}>
+        <DialogSurface className={s.overlayDoc}>
+          <div className={s.docHdr} style={{ marginBottom: 12 }}><span>Quick Start</span><Button appearance="subtle" icon={<Dismiss20Regular />} onClick={() => setQuickStartOpen(false)} aria-label="Close" /></div>
+          <Body1 block>Choose what to create. The new record is added to the Related-to list, ready to confirm.</Body1>
+          <div className={s.qsGrid}>
+            {WIZARD_CHOICES.map((w) => (
+              <Button key={w.entity} className={s.qsCard} onClick={() => { setQuickStartOpen(false); setWizard({ entity: w.entity, typeLabel: w.typeLabel, name: "" }); }}>
+                <strong>{w.label}</strong>
+                <Caption1 className={s.note}>{w.entity}</Caption1>
+              </Button>
+            ))}
+          </div>
+        </DialogSurface>
+      </Dialog>
+
+      {/* (E1b) simplified mock wizard — one short step; Create synthesizes the candidate on the current email */}
+      <FormModal
+        open={!!wizard}
+        onClose={() => setWizard(null)}
+        onSubmit={finishWizard}
+        title={`Quick Start — ${wizard?.typeLabel ?? ""}`}
+        submitLabel="Create"
+        cancelLabel="Back"
+        submitDisabled={!wizard?.name}
+      >
+        {wizard && (<>
+          <Field label="Name / Number"><Input value={wizard.name} onChange={(_e, d) => setWizard((w) => (w ? { ...w, name: d.value } : w))} placeholder={`${wizard.typeLabel} name…`} /></Field>
+          <Field label="Type"><Input value={wizard.typeLabel} disabled /></Field>
+        </>)}
+      </FormModal>
+
+      {/* (E2c) mock record-form modal for the confirmed Related-to record — production opens the real
+          record form (OOB navigateTo or a record modal). Stacks on the open review Dialog. */}
+      <FormModal
+        open={updateFieldsOpen}
+        onClose={() => setUpdateFieldsOpen(false)}
+        onSubmit={() => setUpdateFieldsOpen(false)}
+        title={`Update ${chosen}`}
+        submitLabel="Save"
+        cancelLabel="Cancel"
+      >
+        <Field label="Status"><Dropdown value={otherFields.status} selectedOptions={[otherFields.status]} onOptionSelect={(_e, d) => setOtherFields((o) => ({ ...o, status: String(d.optionValue) }))}>{["Active", "On hold", "Closed"].map((x) => <Option key={x} value={x}>{x}</Option>)}</Dropdown></Field>
+        <Field label="Owner"><Input value={otherFields.owner} onChange={(_e, d) => setOtherFields((o) => ({ ...o, owner: d.value }))} placeholder="e.g. J. Marlowe" /></Field>
+        <Field label="Reference"><Input value={otherFields.reference} onChange={(_e, d) => setOtherFields((o) => ({ ...o, reference: d.value }))} /></Field>
+        <Field label="Review date"><Input type="date" value={otherFields.reviewDate} onChange={(_e, d) => setOtherFields((o) => ({ ...o, reviewDate: d.value }))} /></Field>
       </FormModal>
     </div>
   );
