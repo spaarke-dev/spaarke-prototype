@@ -1,6 +1,7 @@
 # Current Task State — Spaarke Console prototype (2026-10)
 
-> **Last Updated**: 2026-10-01 (checkpoint before `/compact`; the next session continues refining with the owner)
+> **Last Updated**: 2026-10-02 (checkpoint before `/compact`, corrected after the ontology project's `design.md` rev 4;
+> the next session continues refining with the owner)
 > **Recovery**: read **Quick Recovery**, then [`HANDOFF.md`](HANDOFF.md) (the UI contract), then
 > [`README.md`](README.md) (the design log: v2 section first, then findings 1–17).
 
@@ -65,10 +66,19 @@ open / move / advance, view filter, sweep, reply, lift suppression) · `src/mode
 catalog with `workType`, `WORK_TYPES`) · `src/model/derive.ts` (rank, grouping, action rate, `unmappedClaims`,
 `workTypeOf`, `isOverdue`).
 
-**Written outside this repo this session** (both untracked in the ontology worktree; committing them is that project's call):
-- `c:\code_files\spaarke-wt-spaarke-ontology-platform-r1\projects\spaarke-ontology-platform-r1\notes\daily-briefing-ontology-fit.md`
-  — why Daily Briefing items fit the ontology (Decide / Do / Know), with six proposed open decisions.
-- `console-prototype-prompt.md` in the same folder was there before this session (the owner's brief); untouched.
+**The ontology project has absorbed this prototype** — `design.md` **rev 4** (commit `963ed0774` in
+`c:\code_files\spaarke-wt-spaarke-ontology-platform-r1`, branch `docs/ontology-platform-phase0`):
+- It names this prototype **"the UI/UX contract for this project"** (header + §11): treat the **kit as settled**,
+  the **row copy as draft**, until round 2 signs off.
+- **D-3 settled** (reads signals, groups by matter; polymorphic subject + matter lookup). **Criterion 7 reconciled**
+  (finding 9). **D-2** now carries findings 4 and BR-1 (nullable decision reference; 1:N decision → flags).
+- `notes/daily-briefing-ontology-fit.md` (written in this session) is **accepted and committed**; its six proposals are
+  scheduled as **BR-1..BR-6** in `design.md` §8.0b (BR-4: replace the Briefing tab once Decide **and** Do lanes exist;
+  BR-5: each lane its own count filters).
+- ⚠️ **Its pointer uses the stale path** `c:\code_files\spaarke-prototype\projects\2026-10-spaarke-console\` (the
+  untracked duplicate, gotcha 1). It should cite **`HANDOFF.md` on branch `feature/2026-10-spaarke-console` at
+  `b4af4e1`** (github.com/spaarke-dev/spaarke-prototype). That edit belongs to the ontology project; raise it with the
+  owner, don't make it from here. **Do not delete the duplicate until that pointer is fixed.**
 
 ---
 
@@ -83,8 +93,8 @@ catalog with `workType`, `WORK_TYPES`) · `src/model/derive.ts` (rank, grouping,
    used as filters** → **v2.1**. Cards split the list by what has to be done; a filter only narrows the view;
    filters are not remembered.
 4. Asked whether Daily Briefing items (tasks, To Dos, matters, projects) belong in the worklist → answered **yes, as
-   Decide / Do / Know lanes**, written up in the ontology note above. **Building the Do lane has been offered but
-   not approved.**
+   Decide / Do / Know lanes**. The ontology note was **accepted** (BR-1..BR-6, `design.md` rev 4). **Building the Do
+   lane in this prototype has been offered but not explicitly approved** — though it now matches BR-2 and BR-5.
 5. Commit, push, checkpoint (this file). Continue refining in a fresh session.
 
 ---
@@ -94,11 +104,11 @@ catalog with `workType`, `WORK_TYPES`) · `src/model/derive.ts` (rank, grouping,
 | Item | Notes |
 |---|---|
 | **Owner round-2 review of v2.1** | First thing to ask for |
-| **Do lane** (Daily Briefing tasks) | Tasks / To Dos / work assignments via a Temporal rule; own count cards (*Overdue tasks*, *Due this week*); same review and outcome cards; resolution recorded on the task (ontology note §4.2) |
-| Know-lane promotion demo | e.g. *new matter with no budget after 5 days* → a Decide item |
+| **Do lane** (Daily Briefing tasks) | Tasks / To Dos / work assignments via a Temporal rule; own count cards (*Overdue tasks*, *Due this week*); same review and outcome cards; resolution recorded on the task, no Decision Record (**BR-1**). First rules per **BR-2**: overdue task · due within 3 days · work assignment past response date. Lane order per **BR-5** |
+| Know-lane promotion demo | *New matter with no budget after 5 days* → a Decide item (**BR-6**) |
 | Focus after confirm in review | An acceptance criterion in `HANDOFF.md`, **not implemented** (`ReviewItem` remounts and focus is lost) |
-| `design.md` edits in the ontology worktree | UI-contract pointer to this branch and `b4af4e1`, D-3 resolution, criterion 7 rewrite, field additions. **Offered, not approved** |
+| `design.md` prototype pointer | **Done by the ontology project in rev 4**, except the path (stale duplicate, see *What exists*). Ask the owner to repoint it to `HANDOFF.md` @ `b4af4e1` |
 | PR to `main` for this branch | Not requested |
-| Delete the stale duplicate in the main checkout | Needs the owner's OK (item 1 above) |
+| Delete the stale duplicate in the main checkout | Needs the owner's OK, and only **after** `design.md`'s pointer is repointed (gotcha 1) |
 | Shareable review page (artifact) with screenshots | Offered, not taken up |
 | `walk-v1` script | Not saved. The default layout is now v2; a v1 walkthrough would switch layout first |
