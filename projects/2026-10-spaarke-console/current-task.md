@@ -1,0 +1,104 @@
+# Current Task State — Spaarke Console prototype (2026-10)
+
+> **Last Updated**: 2026-10-01 (checkpoint before `/compact`; the next session continues refining with the owner)
+> **Recovery**: read **Quick Recovery**, then [`HANDOFF.md`](HANDOFF.md) (the UI contract), then
+> [`README.md`](README.md) (the design log: v2 section first, then findings 1–17).
+
+---
+
+## Quick Recovery (READ THIS FIRST)
+
+| Field | Value |
+|---|---|
+| **What** | Mode 1 UX prototype of the **Spaarke Console** (Assistant · Workspace · Context) for the ontology platform: worklist of rule-raised issues, review-and-decide process, Decision Record |
+| **Phase** | Design iteration. **v2.1** is the candidate UI contract; **owner review round 2 pending** |
+| **Work here** | **`c:\code_files\spaarke-prototype-wt-spaarke-console\projects\2026-10-spaarke-console`** — a git worktree |
+| **Branch** | `feature/2026-10-spaarke-console` (from `origin/main`), pushed to `github.com/spaarke-dev/spaarke-prototype`. Prototype content commit **`b4af4e1`** (the commit `HANDOFF.md` pins) |
+| **Run** | `npm install` (done in the worktree) → `npm run dev` → http://localhost:5176 |
+| **Verify** | `npm run build` (clean) · `node scripts/walk-v2.cjs` (14 steps) · `node scripts/walk-filters.cjs` (7 steps). Last run: all pass, **0 console errors** |
+| **Status** | In progress, no blockers |
+| **Next action** | Ask the owner for round-2 feedback on v2.1, then refine. Candidate pieces are in **Open items** below |
+
+### ⚠️ Things that will bite a fresh session
+
+1. **Two copies exist; edit only the worktree.** The main checkout `c:\code_files\spaarke-prototype\` still holds an
+   **untracked, stale duplicate** at `projects/2026-10-spaarke-console`. It was the original working copy, has its own
+   `node_modules`, and the owner had `HANDOFF.md` open from it. Delete it once the owner OKs.
+   - The main checkout is on `feature/uat-harness-framework` with **158 unrelated dirty files** and **one unpushed commit
+     that is not ours** (`a53832a`, spe-admin harness). **Never push that branch** on this project's behalf.
+2. **This branch was created tracking `origin/main`.** The first push used `git push -u origin feature/2026-10-spaarke-console`.
+   Before any later push, check `git status -sb` shows `...origin/feature/2026-10-spaarke-console`, never `origin/main`.
+3. **Vite's watcher on Windows can miss edits made by scripts** (Python patch files). If the browser shows stale
+   behaviour, `curl` the module (`/src/...`) to confirm, then restart the server with `npx vite --port 5176 --force`.
+   **Stopping a background `npx vite` task orphans the child `node` process on port 5176.** Find it with
+   `Get-NetTCPConnection -LocalPort 5176` and stop that PID (check its command line first).
+4. **Griffel type errors:** CSS shorthands (`padding`, `margin`, `border*`, `borderStyle`, `all`) are rejected; use
+   `shorthands.*`. Join class names with `mergeClasses`, never string concatenation (a console warning otherwise).
+5. **Heredocs with mixed quotes broke in Git Bash.** For multi-replacement edits, write a Python patch script to the
+   scratchpad and run it, or use the Edit tool.
+6. **Nested radio groups.** Fields inside the chosen outcome card (e.g. dismissal reasons) are radios inside the
+   outcome `RadioGroup`. `OutcomeGroup` ignores change values that aren't outcomes and stops propagation from the card
+   body. Keep both guards; without them, choosing a reason crashes review.
+7. **Playwright is not installed here.** The walkthrough scripts `require` it from
+   `C:/code_files/spaarke-wt-email-communication-intelligence-r2/node_modules/playwright` (override with
+   `PLAYWRIGHT_PATH`) and drive real Chrome (`channel: "chrome"`). Fluent's *alert* dialogs have role `alertdialog`,
+   not `dialog`.
+8. **Fixed "now"**: the mock clock is **Thu 1 Oct 2026 09:12** (`NOW` in `mockData.ts`). Date-only strings are parsed as
+   local time (`format.ts`); don't undo that, or 22 Sep displays as 21 Sep.
+
+---
+
+## What exists
+
+| Version | What it is | How to see it |
+|---|---|---|
+| **v2.1 (default, contract)** | Calm matter-card list · **count filter cards** split by *what has to be done* (Ask outside counsel / Approve or rebudget / Chase a reply) · **review process**: 1 What was found → 2 Your decision (outcome cards) → 3 Confirm (DecisionBar), auto-advance · progressive disclosure (*How this was determined*, record preview) · **component kit** with live page | Default layout · **Prototype → Component kit** |
+| v1 (superseded) | Detailed rows, *Why this fired*, five decision hosts (Adaptive / Dialog / Side panel / Inline / Stage & commit), groupings by matter / flag / communication | **Prototype → Layout → v1** |
+
+**Docs:** `HANDOFF.md` (UI contract: binding vs not, data needs, production landing, acceptance criteria) ·
+`README.md` (hypotheses, D-3 recommendation, findings 1–17, v2 / v2.1 sections, walkthroughs) · `screenshots/v1`, `screenshots/v2`.
+
+**Code map:** `src/kit/Kit.tsx` (the kit) · `src/kit/KitView.tsx` (kit page) · `src/review/ReviewView.tsx` (review) ·
+`src/workspace/WorklistV2.tsx` (v2 list) · `src/decision/Gate.tsx` (`useGate`: statement, effects, record preview,
+validity; shared by v1 and v2) · `src/model/store.tsx` (reducer: commit, reject, dismiss and suppression, review
+open / move / advance, view filter, sweep, reply, lift suppression) · `src/model/mockData.ts` (all seed data, action
+catalog with `workType`, `WORK_TYPES`) · `src/model/derive.ts` (rank, grouping, action rate, `unmappedClaims`,
+`workTypeOf`, `isOverdue`).
+
+**Written outside this repo this session** (both untracked in the ontology worktree; committing them is that project's call):
+- `c:\code_files\spaarke-wt-spaarke-ontology-platform-r1\projects\spaarke-ontology-platform-r1\notes\daily-briefing-ontology-fit.md`
+  — why Daily Briefing items fit the ontology (Decide / Do / Know), with six proposed open decisions.
+- `console-prototype-prompt.md` in the same folder was there before this session (the owner's brief); untouched.
+
+---
+
+## Owner direction so far (2026-10-01)
+
+1. Brief: Console UI on the three-pane layout; start from Daily Briefing but don't be bound by it; **show how users
+   enter decisions and act**. Fluent v9 only, light and dark.
+2. Round 1 feedback on v1: *too many words and buttons; the review/resolution process isn't clear; streamline but
+   keep details reachable; are there reusable components with the same shape for the same actions?* → **v2**: one
+   review process, calm list, progressive disclosure, closed kit.
+3. Graphics: the *why-it-fired* timeline graphic was **not wanted**. Instead, **Daily-Briefing-style count cards
+   used as filters** → **v2.1**. Cards split the list by what has to be done; a filter only narrows the view;
+   filters are not remembered.
+4. Asked whether Daily Briefing items (tasks, To Dos, matters, projects) belong in the worklist → answered **yes, as
+   Decide / Do / Know lanes**, written up in the ontology note above. **Building the Do lane has been offered but
+   not approved.**
+5. Commit, push, checkpoint (this file). Continue refining in a fresh session.
+
+---
+
+## Open items — candidates for the next session (none approved yet unless stated)
+
+| Item | Notes |
+|---|---|
+| **Owner round-2 review of v2.1** | First thing to ask for |
+| **Do lane** (Daily Briefing tasks) | Tasks / To Dos / work assignments via a Temporal rule; own count cards (*Overdue tasks*, *Due this week*); same review and outcome cards; resolution recorded on the task (ontology note §4.2) |
+| Know-lane promotion demo | e.g. *new matter with no budget after 5 days* → a Decide item |
+| Focus after confirm in review | An acceptance criterion in `HANDOFF.md`, **not implemented** (`ReviewItem` remounts and focus is lost) |
+| `design.md` edits in the ontology worktree | UI-contract pointer to this branch and `b4af4e1`, D-3 resolution, criterion 7 rewrite, field additions. **Offered, not approved** |
+| PR to `main` for this branch | Not requested |
+| Delete the stale duplicate in the main checkout | Needs the owner's OK (item 1 above) |
+| Shareable review page (artifact) with screenshots | Offered, not taken up |
+| `walk-v1` script | Not saved. The default layout is now v2; a v1 walkthrough would switch layout first |

@@ -7,7 +7,7 @@
 > [`README.md`](README.md) is the design log: hypotheses, 17 findings, and history. Read it for the *why*.
 > **Contract version**: **v2.1** (2026-10-01). v1 is superseded; it remains in the app only for comparison.
 > **Sign-off**: ⏳ pending owner review, round 2. Until signed off, treat this as the candidate contract.
-> **Source**: `github.com/spaarke-dev/spaarke-prototype` · `projects/2026-10-spaarke-console/` · pinned commit: *(set when committed)*
+> **Source**: `github.com/spaarke-dev/spaarke-prototype` · `projects/2026-10-spaarke-console/` · branch `feature/2026-10-spaarke-console` · pinned commit **`b4af4e1`**
 
 ---
 
