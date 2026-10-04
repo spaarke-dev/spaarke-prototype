@@ -10,9 +10,9 @@ import {
 import {
   ArrowUndoRegular, CheckmarkCircleRegular, DismissCircleRegular, ShieldCheckmarkRegular, SparkleRegular,
 } from "@fluentui/react-icons";
-import type { ActionDef, DecisionRecord, Flag, Matter, Policy } from "../model/types";
+import type { ActionDef, DecisionRecord, Flag, Matter, ParamDef, Policy } from "../model/types";
 import { ACTIONS, ME } from "../model/mockData";
-import { defaultValues, fill, isValid, plainSentence, policyOf, suppressionOf } from "../model/derive";
+import { defaultValues, factSnapshot, fill, isValid, plainSentence, policyOf, suppressionOf } from "../model/derive";
 import { addDays, fmtDate } from "../model/format";
 import { matterById, nextDecisionId, nextInquiryId, useConsole } from "../model/store";
 import { ClauseMark, PolicyChip, SectionLabel, TierBadge } from "../ui/bits";
@@ -75,7 +75,7 @@ export function useGate(flagId: string, actionId: string, values: Record<string,
     gate: action.gate, decidedBy: ME.name, role: ME.role,
     outcome: "Written when you confirm", reason: isDismiss && values.reason ? values.reason + (values.note ? ` — ${values.note}` : "") : undefined,
     actionRef: isDismiss ? null : action.id,
-    factSnapshot: flag.evidence.map((e) => (e.tier === "Gap" ? `GAP — ${e.text}` : e.confidence !== undefined ? `${e.text} (confidence ${e.confidence})` : e.text)),
+    factSnapshot: factSnapshot(flag),
   };
   return {
     flag, matter, action, policy, statement, effects, others, drId, isDismiss, preview,
@@ -108,15 +108,28 @@ const useStyles = makeStyles({
 
 // ── Parameter fields ─────────────────────────────────────────────────────────────────
 
-export const ParamFields: React.FC<{ g: GateModel; values: Record<string, string>; onValues: (v: Record<string, string>) => void; compact?: boolean }> = ({ g, values, onValues, compact }) => {
+export const ParamFields: React.FC<{ g: GateModel; values: Record<string, string>; onValues: (v: Record<string, string>) => void; compact?: boolean }> = ({ g, values, onValues, compact }) => (
+  <Fields params={g.action.params} draft={g.draft} values={values} onValues={onValues} compact={compact}
+    hint={(h) => fill(h, { flag: g.flag, matter: g.matter, nextInquiryId: "", values })} />
+);
+
+/** Any set of parameters — a gated action's or a Next-steps item's. Assistant-drafted fields say so until edited. */
+export const Fields: React.FC<{
+  params: ParamDef[];
+  values: Record<string, string>;
+  onValues: (v: Record<string, string>) => void;
+  draft?: Record<string, string>;
+  hint?: (h: string) => string;
+  compact?: boolean;
+}> = ({ params, values, onValues, draft = {}, hint: fillHint = (h) => h, compact }) => {
   const s = useStyles();
   const set = (id: string, v: string) => onValues({ ...values, [id]: v });
   return (
     <>
-      {g.action.params.map((p) => {
+      {params.map((p) => {
         const required = p.required || (!!p.requiredWhen && values[p.requiredWhen.param] === p.requiredWhen.equals);
         const v = values[p.id] ?? "";
-        const edited = p.assistantDrafted && g.draft[p.id] !== undefined && v !== g.draft[p.id];
+        const edited = p.assistantDrafted && draft[p.id] !== undefined && v !== draft[p.id];
         const label = p.assistantDrafted ? (
           <span className={s.labelRow}>
             {p.label}
@@ -125,7 +138,7 @@ export const ParamFields: React.FC<{ g: GateModel; values: Record<string, string
               : <Badge size="small" appearance="tint" color="brand" icon={<SparkleRegular />}>Drafted by Assistant — review before sending</Badge>}
           </span>
         ) : p.label;
-        const hint = p.hint ? fill(p.hint, { flag: g.flag, matter: g.matter, nextInquiryId: "", values }) : undefined;
+        const hint = p.hint ? fillHint(p.hint) : undefined;
         return (
           <Field key={p.id} label={{ children: label }} required={required} hint={hint}>
             {p.kind === "text" && <Input value={v} onChange={(_e, d) => set(p.id, d.value)} />}
@@ -149,10 +162,10 @@ export const ParamFields: React.FC<{ g: GateModel; values: Record<string, string
           </Field>
         );
       })}
-      {g.action.params.some((p) => p.assistantDrafted && values[p.id] !== g.draft[p.id]) && (
+      {params.some((p) => p.assistantDrafted && draft[p.id] !== undefined && values[p.id] !== draft[p.id]) && (
         <div>
           <Button size="small" appearance="subtle" icon={<ArrowUndoRegular />}
-            onClick={() => onValues({ ...values, ...Object.fromEntries(g.action.params.filter((p) => p.assistantDrafted).map((p) => [p.id, g.draft[p.id]])) })}>
+            onClick={() => onValues({ ...values, ...Object.fromEntries(params.filter((p) => p.assistantDrafted).map((p) => [p.id, draft[p.id]])) })}>
             Restore Assistant draft
           </Button>
         </div>
@@ -222,14 +235,14 @@ export const Effects: React.FC<{ g: GateModel; plain?: boolean }> = ({ g, plain 
   );
 };
 
-export const AlsoResolves: React.FC<{ g: GateModel; also: string[]; setAlso: (v: string[]) => void; plain?: boolean }> = ({ g, also, setAlso, plain }) => {
+export const AlsoResolves: React.FC<{ others: Flag[]; also: string[]; setAlso: (v: string[]) => void; plain?: boolean }> = ({ others, also, setAlso, plain }) => {
   const s = useStyles();
   const { state } = useConsole();
-  if (!g.others.length) return null;
+  if (!others.length) return null;
   return (
     <div>
       <SectionLabel>{plain ? "Other open issue on this matter" : "Other open flags on this matter"}</SectionLabel>
-      {g.others.map((f) => (
+      {others.map((f) => (
         <Checkbox key={f.id} checked={also.includes(f.id)}
           onChange={(_e, d) => setAlso(d.checked ? [...also, f.id] : also.filter((x) => x !== f.id))}
           label={plain
@@ -278,7 +291,7 @@ export const GateBody: React.FC<{
     return (
       <div className={s.compact}>
         <ParamFields g={g} values={values} onValues={onValues} compact />
-        <AlsoResolves g={g} also={also} setAlso={setAlso} />
+        <AlsoResolves others={g.others} also={also} setAlso={setAlso} />
         <Effects g={g} />
       </div>
     );
@@ -288,7 +301,7 @@ export const GateBody: React.FC<{
       <div className={s.stack}>
         <Statement g={g} />
         <ParamFields g={g} values={values} onValues={onValues} />
-        <AlsoResolves g={g} also={also} setAlso={setAlso} />
+        <AlsoResolves others={g.others} also={also} setAlso={setAlso} />
         <Effects g={g} />
         <Because g={g} />
         <div><SectionLabel>Decision Record entry</SectionLabel><DecisionEntry record={g.preview} preview compact /></div>
@@ -300,7 +313,7 @@ export const GateBody: React.FC<{
       <div className={s.col}>
         <Statement g={g} />
         <ParamFields g={g} values={values} onValues={onValues} />
-        <AlsoResolves g={g} also={also} setAlso={setAlso} />
+        <AlsoResolves others={g.others} also={also} setAlso={setAlso} />
       </div>
       <div className={s.aside}>
         <Because g={g} />

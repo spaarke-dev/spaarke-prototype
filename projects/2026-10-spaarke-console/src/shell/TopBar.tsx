@@ -11,7 +11,7 @@ import {
 import type { DecisionSurface } from "../model/types";
 import { ME, SOURCES } from "../model/mockData";
 import { relative } from "../model/format";
-import { useConsole } from "../model/store";
+import { useConsole, type Layout } from "../model/store";
 import { useToast } from "../decision/useDecide";
 
 const useStyles = makeStyles({
@@ -115,7 +115,7 @@ export const TopBar: React.FC<{ dark: boolean; setDark: (v: boolean) => void }> 
           </MenuPopover>
         </Menu>}
         <Menu checkedValues={{ layout: [state.layout] }}
-          onCheckedValueChange={(_e, d) => d.name === "layout" && dispatch({ type: "set", patch: { layout: d.checkedItems[0] as "v1" | "v2", kitOpen: false } })}>
+          onCheckedValueChange={(_e, d) => d.name === "layout" && dispatch({ type: "set", patch: { layout: d.checkedItems[0] as Layout, kitOpen: false } })}>
           <MenuTrigger disableButtonEnhancement>
             <MenuButton appearance="subtle" icon={<BeakerRegular />}>Prototype</MenuButton>
           </MenuTrigger>
@@ -123,7 +123,8 @@ export const TopBar: React.FC<{ dark: boolean; setDark: (v: boolean) => void }> 
             <MenuList>
               <MenuGroup>
                 <MenuGroupHeader>Layout</MenuGroupHeader>
-                <MenuItemRadio name="layout" value="v2" secondaryContent="review process, component kit">v2 — streamlined</MenuItemRadio>
+                <MenuItemRadio name="layout" value="v3" secondaryContent="decision wizard, Next steps, browse">v3 — wizard</MenuItemRadio>
+                <MenuItemRadio name="layout" value="v2" secondaryContent="review in the Workspace pane">v2 — in-pane review</MenuItemRadio>
                 <MenuItemRadio name="layout" value="v1" secondaryContent="first draft, five decision hosts">v1 — detailed</MenuItemRadio>
               </MenuGroup>
               <MenuItem icon={<ShapesRegular />} onClick={() => dispatch({ type: "set", patch: { kitOpen: !state.kitOpen } })}>

@@ -8,6 +8,7 @@ import { ContextPane } from "../context/ContextPane";
 import { DecisionDialog, DecisionPanel, StagedReview } from "../decision/containers";
 import { TopBar } from "./TopBar";
 import { KitView } from "../kit/KitView";
+import { DecisionWizard } from "../wizard/DecisionWizard";
 
 const useStyles = makeStyles({
   app: { height: "100vh", display: "flex", flexDirection: "column", backgroundColor: tokens.colorNeutralBackground3, color: tokens.colorNeutralForeground1 },
@@ -55,6 +56,7 @@ export const ConsoleShell: React.FC<{ dark: boolean; setDark: (v: boolean) => vo
       </main>)}
       <DecisionDialog />
       <StagedReview />
+      <DecisionWizard />
     </div>
   );
 };

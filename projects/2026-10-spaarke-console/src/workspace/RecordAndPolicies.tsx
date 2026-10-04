@@ -27,10 +27,17 @@ const useStyles = makeStyles({
 
 export const DecisionRecordView: React.FC = () => {
   const s = useStyles();
-  const { state } = useConsole();
+  const { state, dispatch } = useConsole();
   const [filter, setFilter] = React.useState<"All" | DecisionKind>("All");
   const count = (k: DecisionKind) => state.decisions.filter((d) => d.kind === k).length;
   const list = state.decisions.filter((d) => filter === "All" || d.kind === filter);
+  // v3: a decided issue opens in the decision wizard, read-only; ‹ › browse the issues behind this list.
+  const known = (ids: string[]) => ids.find((id) => state.flags.some((f) => f.id === id));
+  const browse = [...new Set(list.map((d) => known(d.flagIds)).filter((x): x is string => !!x))];
+  const openFor = (ids: string[]) => {
+    const flagId = known(ids);
+    return state.layout === "v3" && flagId ? () => dispatch({ type: "review-open", flagId, ids: browse }) : undefined;
+  };
   return (
     <div className={s.inner}>
       <div className={s.head}>
@@ -50,7 +57,7 @@ export const DecisionRecordView: React.FC = () => {
         <Tab value="Rejected">Rejected ({count("Rejected")})</Tab>
       </TabList>
       <div className={s.list}>
-        {list.map((d) => <RecordRow key={d.id} record={d} showMatter />)}
+        {list.map((d) => <RecordRow key={d.id} record={d} showMatter onOpen={openFor(d.flagIds)} />)}
       </div>
     </div>
   );

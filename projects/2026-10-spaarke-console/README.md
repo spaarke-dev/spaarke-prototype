@@ -18,9 +18,67 @@ npm run dev     # http://localhost:5176
 
 ---
 
+## v3 — the decision wizard (after the v2.1 review, 2026-10-02)
+
+**v3 is the default.** v2 (in-pane review) and v1 stay available under **Prototype → Layout** for comparison.
+
+### Feedback → change
+
+| Feedback | What v3 does |
+|---|---|
+| *"Use our wizard modal user experience with the steps in the left side pane"* | Every decision opens in the **shared wizard modal** (`SprkModal`'s `WizardModal` preset, with the *Create New Matter* sidebar): the `wizard` size, a *Steps* sidebar, Cancel left and Skip · Back · Next right, maximize and ×. It opens from *Start review*, from any issue line, or from an Assistant proposal |
+| *"Add 'Next Steps' for other actions outside the normal decision path"* | A **Next steps** step after the rule's actions, with the shared **FollowOnGrid** cards: *Add To Do, Send Notification Email, Create Event, Assign Work*. Each ticked card adds its own step before Confirm, pre-filled with an Assistant draft that is written from what the earlier steps decided. They are created when the decision is recorded, and linked to it |
+| *"Depending on the signal or work type, logic feeds the wizard shell with the corresponding actions"* | The shell never changes. A **decision plan**, which is data, builds the steps: one per action in the rule's catalog (recommendation first), which actions can't coexist, and the Next-steps cards for the issue's work type. The kit page shows the plans for all three rules |
+| *"'Send budget inquiry' OR 'Revise budget' is binary — a user will want both"* | **Each action is its own step, with Skip.** Send the inquiry *and* revise the budget, either, or neither. Where two actions really can't both apply (approving a variance vs. revising the budget; closing an inquiry vs. chasing it), taking the earlier one **removes the later step** from the sidebar, and the step says so. Skipping every action turns Confirm into a dismissal, which still needs a reason |
+| *"Where a decision is already made (Decision Records), the same wizard UI, with a clear status bar that it's completed"* | A decided item opens **in the same wizard, read-only**, under a **status bar**: green *Decided · Send budget inquiry · DR-0107 · Maria Reyes, 1 Oct 09:15*, or (informational) *Dismissed*, *Cleared on its own*, *Superseded*, *Closed — rule retired*. It opens on the record; Back walks the same steps, including the values actually sent and the actions skipped. Recording flips the item to this view in place, with *Recorded* and how many issues are left |
+| *"Use the browse ‹ › in the header to go back and forth through the worklist items"* | **‹ N of M ›** left of the title (SprkModal's nav). It browses the list the wizard was opened from: the filtered open list, *Closed today*, *Closed earlier*, or the Decision Record. Decided items stay in it. Anything typed is kept per issue while the wizard is open, so browsing away loses nothing. After recording, **Next open issue** skips the decided ones |
+
+### Findings (v3)
+
+**18. One decision can authorize several actions, so the Decision Record needs a list.** *(D-2)* `actionRef` is
+single. The wizard writes **one entry per review** with a `steps` list: every action the rule offered, taken or
+skipped, with the values actually used, plus the Next steps it created. The entry's gate is the strictest of the
+actions taken. Recording the *skipped* actions is deliberate, because "did anyone consider revising the budget?" is an
+audit question. The alternative, one entry per action under a shared review id, leaves a dismissal ("none of the
+above") with nowhere natural to live.
+
+**19. Actions need an `excludes` relation.** Some catalog actions are alternatives: approving a variance vs. revising
+the budget, or closing an inquiry vs. escalating or extending it. Without the relation the UI has two bad options: go
+back to choose-one (the binary the owner rejected) or let contradictory decisions through. It is declared once on the
+action definition, and the wizard drops the later step when the earlier one is taken.
+
+**20. A decided item shows what the data said then, not now.** The read-only *What was found* renders the record's
+**fact snapshot**, not live evidence. Otherwise the view of a past decision changes silently when the data does. This
+is the practical reason the snapshot is mandatory (D-2).
+
+**21. Next steps are the Do lane's inputs.** A To Do, event or work assignment created with a decision is not gated
+and is not a decision of its own. It is *linked* to the entry (*Created by decision DR-0107*) and appears on the
+matter. Under BR-1/BR-2 these are exactly what the Do lane's rules watch (an overdue To Do, an assignment past its
+date), so if a decision's follow-through slips, it comes back to the worklist.
+
+**22. The shared library is a few small changes away from hosting this, on the ADR-050 shell.** There are two wizard
+hosts. *Create New Matter* runs on the older `WizardShell`; ADR-050 requires new modals to be `SprkModal` configs, which
+points to the **`WizardModal` preset**. `SprkModal` already renders ‹ N of M ›, so `WizardModal` only has to forward
+`nav`. It also needs a *skipped* step state (otherwise a skipped action shows a tick and claims something that didn't
+happen), Next-disabled with a custom finish label, and a footer override for decided items. The status bar and the
+changing steps are consumer content, and `FollowOnGrid` works as-is. `WizardModal` is explicit-dismiss, so the
+prototype is too: Escape doesn't throw a draft away. Both hosts' changes are in [`HANDOFF.md`](HANDOFF.md) §4.1.
+
+**23. Dismiss is no longer a peer of the actions.** It is what "none of the above" means: skip every action and
+Confirm asks for a reason. That removes a card, and it removes the possibility of acting and dismissing at once.
+
+### What v3 supersedes
+
+- **v2's in-pane review**: `OutcomeGroup`, `DecisionBar`, `ReviewNav`, `ReviewProgress`. They are kept for Layout → v2 only.
+- v2's argument against a modal (the Context pane stays visible beside the decision) is outweighed by the owner's
+  call: consistency with the platform's wizard pattern, and room for multi-step decisions with follow-ons. The
+  evidence is in the wizard's *What was found*, and the Context pane is one Close away.
+
+---
+
 ## v2 — after the first review (2026-10-01)
 
-**v2 is the default.** v1 stays available under **Prototype → Layout** for before/after comparison.
+**v2 was the default until v3.** It is still available under **Prototype → Layout → v2**.
 
 ### Feedback → change
 
@@ -154,7 +212,10 @@ can be hosted five ways, so the hosts compare on equal content:
 - [x] All flows run end to end in a scripted browser walkthrough (11 flows, 0 console errors), screenshots in `screenshots/v1/`
 - [x] Stakeholder review, round 1 (owner, 2026-10-01): *too much going on; process unclear; need consistent components*
 - [x] v2: one review process, progressive disclosure, closed component kit. 14-step walkthrough, 0 console errors, light and dark; screenshots in `screenshots/v2/`
-- [ ] Stakeholder review, round 2
+- [x] v2.1: count filter cards (owner asked for filters instead of a "why it fired" graphic)
+- [x] Owner review of v2.1 (2026-10-02): *use the wizard modal; Next steps; actions as separate skippable steps; decided items in the same wizard with a status bar; browse ‹ › in the header*
+- [x] v3: decision wizard. 14-step scripted walkthrough, 0 console errors, light and dark; screenshots in `screenshots/v3/`. v2 and filter walkthroughs still pass
+- [ ] Owner review of v3
 - [ ] Kit agreed as the Console's component contract
 - [ ] Findings triaged into `design.md` (D-2, D-3, `sprk_signal` shape)
 - [ ] Experiment archived
@@ -291,6 +352,21 @@ the risk tier declared on the Action, not inferred.
 - **Dates** are moved to Sep/Oct 2026 (the prototype's "now" is Thu 1 Oct 2026, 09:12).
 - **A read-only Rules view** was added. Action rate, dormancy and versions need a home; authoring stays in the MDA.
 
+## Five-minute walkthrough (v3)
+
+1. **Start review**. The wizard opens on *What was found*, with **‹ 1 of 5 ›** in the header.
+2. **Next**: *Send budget inquiry* (the rule's recommendation). Read the draft, then **Next**.
+3. *Revise budget*: **Next** is disabled until there is an amount. **Skip** it, and the sidebar marks it *Skipped*.
+4. *Next steps*: tick **Add To Do** and **Send Notification Email**. Two steps appear before *Confirm*. Go through both;
+   the email draft says what you just decided.
+5. *Confirm*: read the ✓ / – list, then **Record decision**. The same wizard flips to *Decided*, with a status bar.
+6. **Next open issue** (*Spend threshold*): take **Approve variance**, and *Revise budget* drops out of the sidebar.
+7. On Halvorsen, edit the subject, click **›** and then **‹**: the edit is still there. Skip both actions, and
+   *Confirm* asks for a dismissal reason.
+8. **‹** back to Acme: it opens decided, on the record. **Back** shows exactly what was sent.
+9. Close the wizard. Open **Closed earlier → Bayfield**: a decided item. Then **›** to Orion: *Cleared on its own*.
+10. **Prototype → Component kit → Decision plans**. Script: `node scripts/walk-wizard.cjs`.
+
 ## Five-minute walkthrough (v2)
 
 1. Read the count cards, then click **Ask outside counsel**: *Showing 3 of 5*, and Acme says it has 1 more issue outside the filter. Click **Show all**.
@@ -321,15 +397,17 @@ the risk tier declared on the Action, not inferred.
 |---|---|
 | `src/model/types.ts` | The row contract as types: flag, clause, evidence tier, action definition, Decision Record |
 | `src/model/mockData.ts` | All seed data: sources, policies (with versions), matters, flags (open and every closed state), Decision Record, actions |
-| `src/model/store.tsx` | Reducer: commit, reject, dismiss and suppression, stage, sweep (Condition cleared), reply, lift suppression |
-| `src/model/derive.ts` | Deterministic ranking and grouping, action rate, the gate host rule, `unmappedClaims()` |
-| `src/kit/Kit.tsx` · `KitView.tsx` | **v2 component kit** (one shape per verb) and its live reference page |
-| `src/review/ReviewView.tsx` | **v2 review process**: What was found → Your decision → Confirm |
+| `src/model/store.tsx` | Reducer: record a multi-action decision (v3), commit (v1/v2), reject, dismiss and suppression, stage, sweep (Condition cleared), reply, lift suppression, review browse |
+| `src/model/derive.ts` | Deterministic ranking and grouping, action rate, `unmappedClaims()`, and the decision plan: `decisionPlan`, `liveActions` (exclusions), step summaries and Next-steps drafts |
+| `src/kit/Kit.tsx` · `KitView.tsx` | **Component kit** (one shape per verb) and its live reference page, including the decision plans |
+| `src/wizard/DecisionWizard.tsx` | **v3 decision wizard**: plan → steps, Skip, exclusions, Next steps, Confirm, per-issue drafts, and the read-only decided view with its status bar |
+| `src/wizard/WizardFrame.tsx` · `FollowOnGrid.tsx` | Visual mirrors of the shared `SprkModal` + `WizardModal` (with the `WizardStepper` look) and `FollowOnGrid`. Not for porting; see HANDOFF §2 |
+| `src/review/ReviewView.tsx` | v2 in-pane review (superseded): What was found → Your decision → Confirm |
 | `src/workspace/WorklistV2.tsx` | v2 list: count filters, matter cards, Start review, closed and suppressed behind Disclosures |
 | `src/workspace/FlagItem.tsx` | v1 row component (all shapes and states in one component) |
 | `src/workspace/Evidence.tsx` | Evidence by tier and *Why this fired* |
 | `src/decision/Gate.tsx` · `containers.tsx` | The gate model and body, and its five hosts |
 | `src/assistant/script.ts` | Scripted answers. The Assistant explains, drafts and proposes, and never decides |
-| `screenshots/v1/` · `screenshots/v2/` | Captured by scripted walkthroughs, light and dark |
+| `screenshots/v1/` · `v2/` · `v3/` | Captured by scripted walkthroughs (`scripts/walk-v2.cjs`, `walk-filters.cjs`, `walk-wizard.cjs`), light and dark |
 
 Throwaway sandbox — no tests, no CI, invented data.

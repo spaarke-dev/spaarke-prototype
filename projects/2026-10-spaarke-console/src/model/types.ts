@@ -41,7 +41,7 @@ export interface Attribute {
 
 export interface LinkedObject {
   id: string;
-  kind: "Communication" | "Invoice" | "Budget revision" | "Inquiry" | "Document";
+  kind: "Communication" | "Invoice" | "Budget revision" | "Inquiry" | "Document" | "To Do" | "Event" | "Work assignment";
   title: string;
   meta: string;
   linkedBy: string;          // why Resolution linked it — "linked display is the ontology made visible"
@@ -187,6 +187,8 @@ export interface ActionDef {
   verbPhrase: string;        // "Send a budget inquiry to {firm}"
   summary: string;           // one line for the outcome card: what choosing this does
   workType?: string;         // the kind of work this is ("ask", "fund", "chase") — drives the count filters
+  /** Actions that can't apply alongside this one (symmetric). The wizard drops the later step when the earlier is taken. */
+  excludes?: string[];
   risk: RiskTier;
   gate: string;              // gate tier text as the ConfirmationPolicyEngine would report it
   params: ParamDef[];
@@ -201,7 +203,32 @@ export interface WorkType {
   hint: string;
 }
 
+/** A follow-on ("Next steps") action: outside the rule's decision path, not gated, created with the decision. */
+export interface FollowOnDef {
+  id: string;
+  label: string;
+  description: string;
+  params: ParamDef[];
+}
+
 export type DecisionKind = "Authorized" | "Dismissed" | "Rejected";
+
+/** One of the rule's actions as it was handled in the decision wizard: taken or skipped. */
+export interface DecisionStep {
+  actionRef: string;
+  label: string;
+  status: "done" | "skipped";
+  gate: string;
+  outcome?: string;
+  values?: Record<string, string>; // what was actually sent / entered — part of the record
+}
+
+export interface FollowOnRecord {
+  id: string;
+  label: string;
+  summary: string;
+  values: Record<string, string>;
+}
 
 /** sprk_decisionrecord — append-only. No update, no delete, anywhere in the UI. */
 export interface DecisionRecord {
@@ -219,8 +246,12 @@ export interface DecisionRecord {
   role: string;
   outcome: string;
   reason?: string;
-  actionRef: string | null;  // nullable — a deny path has no action
+  actionRef: string | null;  // nullable — a deny path has no action. With several actions: the first taken
   factSnapshot: string[];    // what the data said at decision time (D-2: mandatory)
+  /** v3 wizard: every action the rule offered, taken or skipped (1 decision : N actions). Absent on older entries. */
+  steps?: DecisionStep[];
+  /** v3 wizard: "Next steps" created with this decision. Not gated; linked to the entry. */
+  followOns?: FollowOnRecord[];
 }
 
 export interface Suppression {

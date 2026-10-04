@@ -81,7 +81,12 @@ export const WorklistV2: React.FC = () => {
   const suppressed = state.suppressions.filter((x) => x.permanent);
   const b = buildBriefing(state, "issue");
   const day = new Date(state.clock).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
-  const open = (flagId: string) => dispatch({ type: "review-open", flagId });
+  // The wizard browses the list you opened it from: the visible (filtered) open issues, or a closed group.
+  const shownIds = groups.flatMap((g) => g.flags.map((f) => f.id));
+  const open = (flagId: string) => dispatch({ type: "review-open", flagId, ids: shownIds });
+  const openClosed = (fs: Flag[]) => state.layout === "v3" ? (flagId: string) => dispatch({ type: "review-open", flagId, ids: fs.map((f) => f.id) }) : undefined;
+  const todayGroups = byMatter(today);
+  const earlierGroups = byMatter(earlier);
   const setFilter = (v: string | null) => dispatch({ type: "set", patch: { filter: v } });
   const filterLabel = WORK_TYPES.find((w) => w.id === state.filter)?.label;
   const cards: CountFilterDef[] = [
@@ -147,7 +152,7 @@ export const WorklistV2: React.FC = () => {
       {today.length > 0 && (
         <Disclosure label="Closed today" count={today.length}>
           <div className={s.list}>
-            {byMatter(today).map((g) => <MatterCard key={g.matterId} matter={matterById(state, g.matterId)} flags={g.flags} />)}
+            {todayGroups.map((g) => <MatterCard key={g.matterId} matter={matterById(state, g.matterId)} flags={g.flags} onOpen={openClosed(todayGroups.flatMap((x) => x.flags))} />)}
           </div>
         </Disclosure>
       )}
@@ -181,7 +186,7 @@ export const WorklistV2: React.FC = () => {
       {earlier.length > 0 && (
         <Disclosure label="Closed earlier" count={earlier.length}>
           <div className={s.list}>
-            {byMatter(earlier).map((g) => <MatterCard key={g.matterId} matter={matterById(state, g.matterId)} flags={g.flags} />)}
+            {earlierGroups.map((g) => <MatterCard key={g.matterId} matter={matterById(state, g.matterId)} flags={g.flags} onOpen={openClosed(earlierGroups.flatMap((x) => x.flags))} />)}
           </div>
         </Disclosure>
       )}

@@ -12,6 +12,8 @@ require("fs").mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch({ channel: "chrome" });
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, colorScheme: "light" });
   const page = await ctx.newPage();
+  // v3 (the wizard) is the default now; this walkthrough covers the v2 in-pane review.
+  await page.addInitScript(() => { try { localStorage.setItem("spaarke-console-proto-prefs.v3", JSON.stringify({ layout: "v2" })); } catch { /* ignore */ } });
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") errors.push(`[${m.type()}] ${m.text()}`); });
@@ -93,8 +95,8 @@ require("fs").mkdirSync(OUT, { recursive: true });
     await page.getByRole("menuitem", { name: "Component kit" }).click();
     await page.getByText("One shape per verb").waitFor();
     await shot("v2-12-kit-top");
-    await page.getByRole("heading", { name: "OutcomeGroup" }).scrollIntoViewIfNeeded();
-    await shot("v2-13-kit-outcomes");
+    await page.getByRole("heading", { name: "Superseded by the wizard" }).scrollIntoViewIfNeeded(); // v2 components are listed there since v3
+    await shot("v2-13-kit-superseded");
     await page.getByRole("button", { name: "Back to the Console" }).click();
   });
 

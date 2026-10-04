@@ -130,7 +130,7 @@ function prepare(s: State): Block[] {
       const m = s.matters.find((x) => x.id === f.matterId)!;
       return { flagId: f.id, actionId: f.actionIds[0], note: `${m.number} · ${m.name}` };
     }) },
-    { kind: "note", text: s.layout === "v2" ? "Each opens in review with the rule's recommendation selected. Nothing happens until you confirm." : s.surface === "stage" ? "You're in Stage & commit mode, so you can stage all of these and review them one by one." : "Switch “Decide in” to Stage & commit to collect these into a review tray." },
+    { kind: "note", text: s.layout === "v3" ? "Each opens the decision wizard on that issue. Nothing happens until you record it." : s.layout === "v2" ? "Each opens in review with the rule's recommendation selected. Nothing happens until you confirm." : s.surface === "stage" ? "You're in Stage & commit mode, so you can stage all of these and review them one by one." : "Switch “Decide in” to Stage & commit to collect these into a review tray." },
   ];
 }
 

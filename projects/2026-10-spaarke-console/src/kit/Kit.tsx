@@ -1,10 +1,13 @@
 // The Console component kit — a CLOSED set. One shape per verb, used the same way everywhere:
 //
-//   Decide    → OutcomeOption (choose) + DecisionBar (confirm). Never a bare action button in a list.
+//   Decide    → DecisionWizard (src/wizard) — the shared wizard modal: one step per rule action (Skip what you don't
+//               need), Next steps for anything else, one Record on Confirm. Never a bare action button in a list.
+//               (v2 layout only: OutcomeGroup + DecisionBar, below.)
 //   Open      → ObjectLink — a text link with ›. Never a button.
 //   Disclose  → Disclosure — chevron + label. The only way detail is revealed.
-//   Move      → ReviewNav — Start review · ‹ › · Decide later.
+//   Move      → BrowseNav — ‹ N of M › in the wizard header (src/wizard). (v2 layout only: ReviewNav.)
 //   State     → StatusChip — one chip shape for every lifecycle and decision state; colour = state.
+//               StatusBar (src/wizard) — how a decided item closed, at the top of the wizard.
 //   Evidence  → EvidenceLine — tier mark + label + text; source and detail on a second, quieter line.
 //   Filter    → CountFilters — count cards above a list. Counts always describe the FULL list.
 //
@@ -408,8 +411,9 @@ export const CountFilters: React.FC<{ label: string; items: CountFilterDef[]; va
 
 // ── Record ───────────────────────────────────────────────────────────────────────────
 
-/** A Decision Record entry, one line, with the full entry behind a Disclosure. Append-only: no edit, no delete. */
-export const RecordRow: React.FC<{ record: DecisionRecord; showMatter?: boolean }> = ({ record: r, showMatter }) => {
+/** A Decision Record entry, one line, with the full entry behind a Disclosure. Append-only: no edit, no delete.
+ *  `onOpen` (v3): opens the decided issue in the decision wizard, read-only. */
+export const RecordRow: React.FC<{ record: DecisionRecord; showMatter?: boolean; onOpen?: () => void }> = ({ record: r, showMatter, onOpen }) => {
   const s = useStyles();
   const { state } = useConsole();
   const m = state.matters.find((x) => x.id === r.matterId)!;
@@ -420,6 +424,7 @@ export const RecordRow: React.FC<{ record: DecisionRecord; showMatter?: boolean 
         <Caption1><strong>{r.id}</strong></Caption1>
         <Caption1 className={s.muted}>{fmtDate(r.at)} {fmtTime(r.at)}</Caption1>
         <Text size={200} className={s.recText}>{showMatter ? `${m.name} — ` : ""}{r.proposed} → {r.outcome}</Text>
+        {onOpen && <Caption1><ObjectLink onClick={onOpen}>Open</ObjectLink></Caption1>}
       </div>
       <Disclosure label="Full entry" defaultOpen={state.highlight === r.id}>
         <DecisionEntry record={r} />

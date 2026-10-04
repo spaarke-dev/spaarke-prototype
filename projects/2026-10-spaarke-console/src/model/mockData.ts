@@ -1,6 +1,6 @@
 // All data is invented. "Now" is fixed so relative times are stable in screenshots.
 import type {
-  ActionDef, DecisionRecord, Flag, Inquiry, Matter, Policy, Source, Suppression, WorkType,
+  ActionDef, DecisionRecord, Flag, FollowOnDef, Inquiry, Matter, Policy, Source, Suppression, WorkType,
 } from "./types";
 
 export const NOW = "2026-10-01T09:12:00";
@@ -166,7 +166,10 @@ export const MATTERS: Matter[] = [
       { id: "BR-0031", kind: "Budget revision", title: "$110,000 → $140,000", meta: "24 Sep · J. Ortiz · “Expert witness added”", linkedBy: "Recorded on the matter in Matter Management" },
     ],
   },
-  { id: "m4490", number: "4490", name: "Bayfield lease restructuring", practice: "Real estate", phase: "Drafting", firm: "Marsh Okoye LLP", budget: 75000, invoiced: 51000, attributes: [], links: [] },
+  { id: "m4490", number: "4490", name: "Bayfield lease restructuring", practice: "Real estate", phase: "Drafting", firm: "Marsh Okoye LLP", budget: 75000, invoiced: 51000, attributes: [], links: [
+    { id: "INQ-0041", kind: "Inquiry", title: "INQ-0041 · Budget impact of revised lease scope", meta: "Sent 29 Sep · reply due 6 Oct", linkedBy: "Created by decision DR-0106" },
+    { id: "TD-0000", kind: "To Do", title: "Check Marsh Okoye's revised estimate is in", meta: "Maria Reyes · due 6 Oct", linkedBy: "Created by decision DR-0106" },
+  ] },
   { id: "m4455", number: "4455", name: "Orion joint venture", practice: "Corporate", phase: "Diligence", firm: "Fenwick & Calder LLP", budget: 160000, invoiced: 92000, attributes: [], links: [] },
   { id: "m4402", number: "4402", name: "Northgate panel review", practice: "Commercial", phase: "Closing", firm: "Whitcombe Ross", budget: 40000, invoiced: 38100, attributes: [], links: [] },
 ];
@@ -419,7 +422,18 @@ export const DECISIONS: DecisionRecord[] = [
     proposed: "Send budget inquiry to Marsh Okoye LLP", because: "Email of 24 Sep classified Scope / budget change; no budget revision since 1 Sep.",
     policyCode: "POL-COMMIT-BUDGET", policyVersion: 2, gate: "Confirmation required · financial-external", decidedBy: "Maria Reyes", role: "Legal Ops Manager",
     outcome: "INQ-0041 created · email sent · SLA due 6 Oct", actionRef: "send-budget-inquiry",
-    factSnapshot: ["classification Scope / budget change (0.92)", "last revision 2 Jun", "invoiced $51,000 of $75,000"] },
+    factSnapshot: ["Email from K. Marsh (Marsh Okoye), 24 Sep, classified Scope / budget change. (confidence 0.92)", "No budget revision recorded since 30 Aug (the 30-day window).", "$51,000 invoiced against a $75,000 budget (68%)."],
+    steps: [
+      { actionRef: "send-budget-inquiry", label: "Send budget inquiry", status: "done", gate: "Confirmation required · financial-external",
+        outcome: "INQ-0041 created · email sent to K. Marsh · SLA due 6 Oct",
+        values: { to: "K. Marsh <k.marsh@marshokoye.example>", subject: "4490 · Bayfield lease restructuring — revised estimate", sla: "5 business days",
+          body: "Dear K. Marsh,\n\nYour email of 24 Sep mentioned a revised lease scope. The budget for this matter has not been revised since that message.\n\nCould you send a revised estimate for the remaining work on Bayfield lease restructuring, reflecting that change, by 6 October?\n\nKind regards,\nMaria Reyes\nLegal Operations" } },
+      { actionRef: "revise-budget", label: "Revise budget", status: "skipped", gate: "Confirmation required · financial" },
+    ],
+    followOns: [
+      { id: "add-todo", label: "Add To Do", summary: "“Check Marsh Okoye's revised estimate is in” · Maria Reyes · due 6 Oct",
+        values: { title: "Check Marsh Okoye's revised estimate is in", assignee: "Maria Reyes (me)", due: "6 Oct" } },
+    ] },
 ];
 
 // ── Action catalog ───────────────────────────────────────────────────────────────────
@@ -472,6 +486,7 @@ export const ACTIONS: Record<string, ActionDef> = {
   "approve-variance": {
     id: "approve-variance", label: "Approve variance", confirmLabel: "Confirm — approve variance",
     verbPhrase: "Approve spend above budget on Matter {num}", workType: "fund", summary: "Approves the {over} above budget. The budget itself stays {budget}.", risk: "financial", gate: "Confirmation required · financial",
+    excludes: ["revise-budget"],
     params: [
       { id: "amount", label: "Approved overage", kind: "money", required: true, hint: "Invoiced is {over} over budget" },
       { id: "note", label: "Approval note", kind: "textarea", required: false },
@@ -502,6 +517,7 @@ export const ACTIONS: Record<string, ActionDef> = {
   "close-inquiry": {
     id: "close-inquiry", label: "Close inquiry", confirmLabel: "Confirm — close inquiry",
     verbPhrase: "Close {inq} with an outcome", workType: "chase", summary: "Closes {inq} with an outcome that is recorded against {firm}.", risk: "internal", gate: "Confirmation required · internal",
+    excludes: ["escalate", "extend-sla"],
     params: [
       { id: "outcome", label: "Outcome", kind: "radio", required: true, options: ["Reply received outside Spaarke", "Resolved by phone", "No longer needed", "Withdrawn"] },
       { id: "note", label: "Note", kind: "text", required: false },
@@ -517,4 +533,52 @@ export const ACTIONS: Record<string, ActionDef> = {
     ],
     effects: [],
   },
+};
+
+// ── Next steps (follow-on actions) ───────────────────────────────────────────────────
+
+// Outside the rule's decision path: not gated, created when the decision is recorded and linked to it.
+// Same card set and step shape as the shared FollowOnGrid (Spaarke.UI.Components/WizardFollowOns).
+const TEAM = ["Maria Reyes (me)", "J. Whitfield", "J. Ortiz", "K. Patel"];
+const DATES = ["6 Oct", "8 Oct", "13 Oct", "15 Oct"];
+
+export const FOLLOW_ONS: Record<string, FollowOnDef> = {
+  "add-todo": {
+    id: "add-todo", label: "Add To Do", description: "Add a To Do linked to this matter, for you or a colleague.",
+    params: [
+      { id: "title", label: "To Do", kind: "text", required: true },
+      { id: "assignee", label: "Assigned to", kind: "choice", required: true, options: TEAM },
+      { id: "due", label: "Due", kind: "choice", required: true, options: DATES },
+    ],
+  },
+  "send-email": {
+    id: "send-email", label: "Send Notification Email", description: "Tell the responsible attorney what you decided.",
+    params: [
+      { id: "to", label: "To", kind: "text", required: true },
+      { id: "subject", label: "Subject", kind: "text", required: true },
+      { id: "body", label: "Message", kind: "textarea", required: true, assistantDrafted: true },
+    ],
+  },
+  "create-event": {
+    id: "create-event", label: "Create Event", description: "Put a check-in on the calendar, linked to this matter.",
+    params: [
+      { id: "title", label: "Event", kind: "text", required: true },
+      { id: "date", label: "Date", kind: "choice", required: true, options: DATES.map((d) => `${d}, 10:00`) },
+      { id: "attendees", label: "Attendees", kind: "text", required: false },
+    ],
+  },
+  "assign-work": {
+    id: "assign-work", label: "Assign Work", description: "Create a work assignment with resources linked to this matter.",
+    params: [
+      { id: "assignee", label: "Assign to", kind: "choice", required: true, options: TEAM.slice(1) },
+      { id: "description", label: "What to do", kind: "textarea", required: true },
+    ],
+  },
+};
+
+/** Which Next-steps cards a review offers, by what has to be done. Order = card order = step order. */
+export const NEXT_STEPS: Record<string, string[]> = {
+  ask: ["add-todo", "send-email", "create-event"],
+  fund: ["send-email", "add-todo", "assign-work"],
+  chase: ["create-event", "add-todo", "send-email"],
 };

@@ -65,7 +65,7 @@ const Proposal: React.FC<{ flagId: string; actionId: string; note: string }> = (
         : (
           <Button size="small" appearance={stage ? "secondary" : "primary"} icon={stage ? <TrayItemAddRegular /> : undefined}
             onClick={() => start(flagId, actionId, {}, "Assistant")}>
-            {state.layout === "v2" ? "Review" : stage ? "Stage" : "Review in gate"}
+            {state.layout !== "v1" ? "Review" : stage ? "Stage" : "Review in gate"}
           </Button>
         )}
     </div>

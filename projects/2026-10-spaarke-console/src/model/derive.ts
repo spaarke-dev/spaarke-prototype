@@ -1,9 +1,9 @@
 // Deterministic derivations. Membership and rank live here — never in the Assistant.
 import type {
-  ActionDef, DecisionSurface, Flag, GroupBy, Inquiry, Matter, Policy, Severity, Suppression,
+  ActionDef, DecisionSurface, Flag, GroupBy, Inquiry, Matter, ParamDef, Policy, Severity, Suppression,
 } from "./types";
-import { fmtDate, money } from "./format";
-import { ACTIONS } from "./mockData";
+import { fmtDate, money, parseMoney } from "./format";
+import { ACTIONS, NEXT_STEPS } from "./mockData";
 
 const SEV_ORDER: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
 
@@ -140,7 +140,11 @@ export function defaultValues(action: ActionDef, flag: Flag, matter: Matter): Re
 }
 
 export function isValid(action: ActionDef, values: Record<string, string>): boolean {
-  return action.params.every((p) => {
+  return paramsValid(action.params, values);
+}
+
+export function paramsValid(params: ParamDef[], values: Record<string, string>): boolean {
+  return params.every((p) => {
     const required = p.required || (p.requiredWhen && values[p.requiredWhen.param] === p.requiredWhen.equals);
     if (!required) return true;
     const val = (values[p.id] ?? "").trim();
@@ -162,6 +166,121 @@ export function isOverdue(f: Flag): boolean {
 
 export function plainSentence(f: Flag): string {
   return f.sentence.map((s) => s.text).join("");
+}
+
+/** What the data said at decision time — captured into the Decision Record (D-2). */
+export function factSnapshot(f: Flag): string[] {
+  return f.evidence.map((e) =>
+    e.tier === "Gap" ? `GAP — ${e.text}` : e.confidence !== undefined ? `${e.text} (confidence ${e.confidence})` : e.text);
+}
+
+// ── The decision plan (v3 wizard) ────────────────────────────────────────────────────
+// The wizard shell is generic. What it shows for an issue comes from data: the rule's action catalog (one step per
+// action, recommendation first), which actions can't coexist, and the Next-steps cards for the issue's work type.
+
+export interface DecisionPlan {
+  actions: string[];
+  nextSteps: string[];
+}
+
+export function decisionPlan(f: Flag): DecisionPlan {
+  return {
+    actions: f.actionIds.filter((a) => a !== "dismiss"),
+    nextSteps: NEXT_STEPS[workTypeOf(f) ?? ""] ?? NEXT_STEPS.ask,
+  };
+}
+
+export function excludes(a: string, b: string): boolean {
+  return !!(ACTIONS[a]?.excludes?.includes(b) || ACTIONS[b]?.excludes?.includes(a));
+}
+
+/** Actions still in play: a step drops out when an earlier step it can't coexist with is taken. */
+export function liveActions(actions: string[], status: Record<string, "done" | "skipped">): string[] {
+  const live: string[] = [];
+  for (const a of actions) if (!live.some((b) => status[b] === "done" && excludes(a, b))) live.push(a);
+  return live;
+}
+
+const RISK_ORDER: Record<ActionDef["risk"], number> = { external: 0, financial: 1, internal: 2 };
+
+/** The gate a multi-action decision passes: the strictest of its actions'. */
+export function strongestGate(actionIds: string[]): string {
+  const [first] = [...actionIds].sort((a, b) => RISK_ORDER[ACTIONS[a].risk] - RISK_ORDER[ACTIONS[b].risk]);
+  return first ? ACTIONS[first].gate : "";
+}
+
+const short = (choice: string | undefined) => (choice ?? "").split(" (")[0];
+const person = (to: string | undefined) => (to ?? "").split("<")[0].trim();
+
+/** One line for the Confirm step: what this action will do with the values entered. */
+export function stepSummary(actionId: string, values: Record<string, string>, c: GateContext): string {
+  switch (actionId) {
+    case "send-budget-inquiry": return `Creates ${c.inquiry?.id ?? c.nextInquiryId} · emails ${person(values.to) || "the firm"} · reply due ${values.sla === "10 business days" ? "15 Oct" : "8 Oct"}`;
+    case "revise-budget": return `${money(c.matter.budget)} → ${values.amount ? money(parseMoney(values.amount) ?? 0) : "new amount"}`;
+    case "approve-variance": return `Approves ${money(parseMoney(values.amount) ?? 0)} above budget · budget stays ${money(c.matter.budget)}`;
+    case "escalate": return `To ${short(values.to)} · the reply clock keeps running`;
+    case "extend-sla": return `New reply date ${short(values.until)}`;
+    case "close-inquiry": return `Outcome: ${values.outcome}`;
+    default: return "";
+  }
+}
+
+/** The taken actions as a phrase, for an Assistant-drafted message. */
+function takenPhrase(taken: { actionId: string; values: Record<string, string> }[], c: GateContext): string {
+  const bits = taken.map(({ actionId, values }) => {
+    switch (actionId) {
+      case "send-budget-inquiry": return `sent ${c.matter.firm} a budget inquiry (reply due ${values.sla === "10 business days" ? "15 Oct" : "8 Oct"})`;
+      case "revise-budget": return `revised the budget to ${money(parseMoney(values.amount) ?? c.matter.budget)}`;
+      case "approve-variance": return `approved ${money(parseMoney(values.amount) ?? 0)} above budget`;
+      case "escalate": return `escalated ${c.inquiry?.id} to ${short(values.to)}`;
+      case "extend-sla": return `moved the reply date on ${c.inquiry?.id} to ${short(values.until)}`;
+      case "close-inquiry": return `closed ${c.inquiry?.id} (${(values.outcome ?? "").toLowerCase()})`;
+      default: return "";
+    }
+  }).filter(Boolean);
+  if (!bits.length) return "I'm not taking any action on it for now.";
+  return `I have ${bits.length === 1 ? bits[0] : `${bits.slice(0, -1).join(", ")} and ${bits[bits.length - 1]}`}.`;
+}
+
+/** Assistant drafts for a Next-steps card, written from what the earlier steps decided. */
+export function followOnDefaults(id: string, c: GateContext, policy: Policy, taken: { actionId: string; values: Record<string, string> }[]): Record<string, string> {
+  const contact = CONTACTS[c.matter.id];
+  const attorney = c.matter.attributes.find((a) => a.label === "Responsible attorney")?.value ?? "J. Whitfield";
+  const firm = c.matter.firm.replace(/ LLP$/, "");
+  switch (id) {
+    case "add-todo":
+      return {
+        title: taken.some((t) => t.actionId === "send-budget-inquiry") ? `Check ${firm}'s revised estimate is in`
+          : c.inquiry ? `Follow up with ${contact?.name ?? firm} on ${c.inquiry.id}` : `Follow up: ${policy.shortName.toLowerCase()} on ${c.matter.name}`,
+        assignee: "Maria Reyes (me)", due: "8 Oct",
+      };
+    case "send-email":
+      return {
+        to: `${attorney} <${attorney.toLowerCase().replace(/[^a-z]+/g, ".").replace(/^\.|\.$/g, "")}@client.example>`,
+        subject: `${c.matter.number} · ${c.matter.name} — ${policy.shortName}`,
+        body: `${attorney},\n\nFor your information, on ${c.matter.name}: ${plainSentence(c.flag)}\n\n${takenPhrase(taken, c)}\n\nMaria`,
+      };
+    case "create-event":
+      return {
+        title: c.inquiry ? `Call with ${firm} about ${c.inquiry.id}` : `Budget check-in — ${c.matter.name}`,
+        date: "8 Oct, 10:00", attendees: [attorney, contact?.name].filter(Boolean).join(", "),
+      };
+    case "assign-work":
+      return { assignee: "J. Ortiz", description: `Reconcile the ${c.matter.name} budget with today's decision and the latest invoices.` };
+    default:
+      return {};
+  }
+}
+
+/** One line describing a Next-steps item, for the Confirm step and the Decision Record. */
+export function followOnSummary(id: string, v: Record<string, string>): string {
+  switch (id) {
+    case "add-todo": return `“${v.title}” · ${short(v.assignee).replace(" (me)", "")} · due ${v.due}`;
+    case "send-email": return `To ${person(v.to)} — “${v.subject}”`;
+    case "create-event": return `“${v.title}” · ${v.date}`;
+    case "assign-work": return `${v.assignee} — ${(v.description ?? "").slice(0, 70)}${(v.description ?? "").length > 70 ? "…" : ""}`;
+    default: return "";
+  }
 }
 
 /**

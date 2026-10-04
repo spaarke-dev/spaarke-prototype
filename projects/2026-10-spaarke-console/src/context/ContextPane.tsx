@@ -5,8 +5,9 @@ import {
   Button, Caption1, CounterBadge, Link, Tab, TabList, Text, Tooltip, makeStyles, shorthands, tokens,
 } from "@fluentui/react-components";
 import {
-  BriefcaseRegular, DatabaseRegular, DocumentRegular, EyeOffRegular, HistoryRegular, LinkRegular, LockClosedRegular, MailRegular,
-  MoneyRegular, OpenRegular, PanelRightContractRegular, QuestionCircleRegular, ReceiptRegular, SendRegular,
+  BriefcaseRegular, CalendarRegular, DatabaseRegular, DocumentRegular, EyeOffRegular, HistoryRegular, LinkRegular, LockClosedRegular,
+  MailRegular, MoneyRegular, OpenRegular, PanelRightContractRegular, PersonArrowRightRegular, QuestionCircleRegular, ReceiptRegular,
+  SendRegular, TaskListLtrRegular,
 } from "@fluentui/react-icons";
 import type { LinkedObject } from "../model/types";
 import { fmtDate, relative } from "../model/format";
@@ -48,6 +49,7 @@ const useStyles = makeStyles({
 
 const LINK_ICON: Record<LinkedObject["kind"], React.ReactElement> = {
   Communication: <MailRegular />, Invoice: <ReceiptRegular />, "Budget revision": <MoneyRegular />, Inquiry: <SendRegular />, Document: <DocumentRegular />,
+  "To Do": <TaskListLtrRegular />, Event: <CalendarRegular />, "Work assignment": <PersonArrowRightRegular />,
 };
 
 export const ContextPane: React.FC = () => {
@@ -59,6 +61,12 @@ export const ContextPane: React.FC = () => {
   const decisions = state.decisions.filter((d) => d.matterId === m.id);
   const cleared = flags.filter((f) => f.status === "ConditionCleared").length;
   const inquiries = state.inquiries.filter((i) => i.matterId === m.id);
+  // v3: a decided issue opens in the decision wizard, read-only, browsing this matter's decided issues.
+  const recordFlags = decisions.map((d) => d.flagIds.find((id) => state.flags.some((f) => f.id === id))).filter((x): x is string => !!x);
+  const openRecord = (flagIds: string[]) => {
+    const flagId = flagIds.find((id) => state.flags.some((f) => f.id === id));
+    return state.layout === "v3" && flagId ? () => dispatch({ type: "review-open", flagId, ids: [...new Set(recordFlags)] }) : undefined;
+  };
 
   return (
     <div className={s.pane} role="complementary" aria-label="Context">
@@ -84,7 +92,7 @@ export const ContextPane: React.FC = () => {
         onTabSelect={(_e, d) => dispatch({ type: "set", patch: { contextTab: d.value as ContextTab } })} aria-label="Matter context">
         <Tab value="overview">Overview</Tab>
         <Tab value="links">Links ({m.links.length})</Tab>
-        <Tab value="flags">{state.layout === "v2" ? "Issues" : "Flags"} ({flags.length})</Tab>
+        <Tab value="flags">{state.layout !== "v1" ? "Issues" : "Flags"} ({flags.length})</Tab>
         <Tab value="decisions">Decisions ({decisions.length})</Tab>
       </TabList>
 
@@ -92,8 +100,8 @@ export const ContextPane: React.FC = () => {
         {state.contextTab === "overview" && (
           <>
             <div>
-              <SectionLabel>{state.layout === "v2" ? "Key facts" : "Attributes · who owns each value"}</SectionLabel>
-              {state.layout === "v2" && m.attributes.map((a) => {
+              <SectionLabel>{state.layout !== "v1" ? "Key facts" : "Attributes · who owns each value"}</SectionLabel>
+              {state.layout !== "v1" && m.attributes.map((a) => {
                 const src = sourceById(a.provenance.sourceId);
                 const prov = `${src.name} · ${a.owner === "source" ? "read-only, owned by the source" : "owned by Spaarke"} · ${src.mode === "live" || src.mode === "system of record" ? "live" : `as of ${relative(a.provenance.asOf, state.clock)}`}`;
                 return (
@@ -128,7 +136,7 @@ export const ContextPane: React.FC = () => {
                 const sup = suppressionOf(state.suppressions, m.id, p.code);
                 let text: string; let icon = <HistoryRegular />;
                 if (p.status === "Dormant") { text = "Dormant — cannot evaluate (source not connected)"; icon = <QuestionCircleRegular />; }
-                else if (f) text = state.layout === "v2" ? "To decide" : `Open flag ${f.id}`;
+                else if (f) text = state.layout !== "v1" ? "To decide" : `Open flag ${f.id}`;
                 else if (sup?.permanent) { text = `Suppressed after ${sup.dismissals} dismissals`; icon = <EyeOffRegular />; }
                 else if (sup?.until && sup.until > state.clock) { text = `In a suppression window until ${fmtDate(sup.until)} (${sup.dismissals} of 3)`; icon = <EyeOffRegular />; }
                 else text = `Not firing — last evaluated ${fmtDate(state.run.at)}`;
@@ -136,7 +144,7 @@ export const ContextPane: React.FC = () => {
                   <div key={p.code} className={s.stand}>
                     {icon}
                     <div>
-                      <Text size={200} weight="semibold">{state.layout === "v2" ? p.shortName : p.code}</Text>
+                      <Text size={200} weight="semibold">{state.layout !== "v1" ? p.shortName : p.code}</Text>
                       <Caption1 block className={s.muted}>{text}</Caption1>
                     </div>
                   </div>
@@ -165,7 +173,7 @@ export const ContextPane: React.FC = () => {
               <LinkRegular aria-hidden />
               <Caption1>Each link shows how Spaarke resolved it. Linked display — not side-by-side display — is what makes this more than a portal.</Caption1>
             </div>
-            {(["Communication", "Inquiry", "Invoice", "Budget revision", "Document"] as const).map((kind) => {
+            {(["Communication", "Inquiry", "To Do", "Event", "Work assignment", "Invoice", "Budget revision", "Document"] as const).map((kind) => {
               const items = m.links.filter((l) => l.kind === kind);
               if (!items.length) return null;
               return (
@@ -192,7 +200,7 @@ export const ContextPane: React.FC = () => {
           <div className={s.list}>
             <Caption1 className={s.muted}>Every flag ever raised on this matter, in every state. Acting happens in the Workspace.</Caption1>
             {state.layout === "v1" && flags.sort((a, b) => (a.raisedAt < b.raisedAt ? 1 : -1)).map((f) => <FlagItem key={f.id} flag={f} readOnly />)}
-            {state.layout === "v2" && flags.length > 0 && (
+            {state.layout !== "v1" && flags.length > 0 && (
               <div className={s.issues}>{flags.sort((a, b) => (a.raisedAt < b.raisedAt ? 1 : -1)).map((f) => <IssueLine key={f.id} flag={f} />)}</div>
             )}
             {flags.length === 0 && <Caption1 className={s.muted}>No flags.</Caption1>}
@@ -205,7 +213,7 @@ export const ContextPane: React.FC = () => {
               <LockClosedRegular aria-hidden />
               <Caption1>Append-only. Includes deny paths — a dismissal or rejection is a record, not an absence.</Caption1>
             </div>
-            {decisions.map((d) => state.layout === "v2" ? <RecordRow key={d.id} record={d} /> : <DecisionEntry key={d.id} record={d} />)}
+            {decisions.map((d) => state.layout !== "v1" ? <RecordRow key={d.id} record={d} onOpen={openRecord(d.flagIds)} /> : <DecisionEntry key={d.id} record={d} />)}
             {decisions.length === 0 && (
               <Caption1 className={s.muted}>
                 No decisions recorded on this matter yet.

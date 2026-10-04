@@ -19,7 +19,7 @@ export function useDecide() {
     if (!flag || flag.status !== "Open") return;
     const matter = matterById(state, flag.matterId);
     const action = ACTIONS[actionId];
-    if (state.layout === "v2") {
+    if (state.layout !== "v1") {
       dispatch({ type: "review-open", flagId, actionId });
       return;
     }

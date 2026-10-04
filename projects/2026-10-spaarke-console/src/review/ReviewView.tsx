@@ -163,7 +163,7 @@ const ReviewItem: React.FC<{ flagId: string; initialAction?: string }> = ({ flag
                 {g.action.params.length > 0 && (
                   <ParamFields g={g} values={current} onValues={(v) => setValues((all) => ({ ...all, [choice!]: v }))} />
                 )}
-                <AlsoResolves g={g} also={also} setAlso={setAlso} plain />
+                <AlsoResolves others={g.others} also={also} setAlso={setAlso} plain />
                 <Effects g={g} plain />
                 <Disclosure label="Preview the Decision Record entry">
                   <DecisionEntry record={g.preview} preview />

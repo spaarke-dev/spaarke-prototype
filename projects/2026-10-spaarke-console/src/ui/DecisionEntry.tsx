@@ -24,6 +24,7 @@ const useStyles = makeStyles({
   grid: { display: "grid", gridTemplateColumns: "92px minmax(0, 1fr)", columnGap: tokens.spacingHorizontalM, rowGap: "2px" },
   k: { color: tokens.colorNeutralForeground3 },
   snap: { margin: 0, paddingLeft: tokens.spacingHorizontalL },
+  items: { listStyleType: "none", ...shorthands.margin(0), ...shorthands.padding(0), display: "flex", flexDirection: "column", gap: "2px" },
   lock: { color: tokens.colorNeutralForeground3, fontSize: "12px" },
 });
 
@@ -38,6 +39,12 @@ export const DecisionEntry: React.FC<{ record: DecisionRecord; showMatter?: bool
   const matter = matterById(state, r.matterId);
   const row = (k: string, v: React.ReactNode) => (
     <React.Fragment key={k}><Caption1 className={s.k}>{k}</Caption1><Text size={200}>{v}</Text></React.Fragment>
+  );
+  const list = (k: string, items: string[]) => (
+    <React.Fragment key={k}>
+      <Caption1 className={s.k}>{k}</Caption1>
+      <ul className={s.items}>{items.map((t, i) => <li key={i}><Text size={200}>{t}</Text></li>)}</ul>
+    </React.Fragment>
   );
   return (
     <div className={mergeClasses(s.card, !preview && state.highlight === r.id && s.hl, preview && s.preview)}
@@ -55,15 +62,19 @@ export const DecisionEntry: React.FC<{ record: DecisionRecord; showMatter?: bool
         {!preview && <LockClosedRegular className={s.lock} aria-label="Append-only" />}
       </div>
       <div className={s.grid}>
-        {row("Proposed", r.proposed)}
+        {/* A wizard decision lists every action the rule offered — taken or skipped — instead of one proposal. */}
+        {r.steps
+          ? list("Actions", r.steps.map((x) => `${x.status === "done" ? "✓" : "–"} ${x.label}${x.status === "done" ? (x.outcome ? ` — ${x.outcome}` : "") : " — skipped"}`))
+          : row("Proposed", r.proposed)}
         {!compact && row("Because", r.because)}
         {row("Policy", `${r.policyCode} v${r.policyVersion}`)}
         {!compact && row("Gate", r.gate)}
         {row("Decided by", `${r.decidedBy} · ${r.role}`)}
         {r.reason && row("Reason", r.reason)}
-        {row("Outcome", r.outcome)}
+        {(!r.steps || r.kind !== "Authorized") && row("Outcome", r.outcome)}
+        {r.followOns && r.followOns.length > 0 && list("Next steps", r.followOns.map((f) => `${f.label} — ${f.summary}`))}
         {!compact && r.flagIds.length > 0 && row("Flags", r.flagIds.join(", "))}
-        {!compact && row("Action", r.actionRef ?? "— none (deny path)")}
+        {!compact && !r.steps && row("Action", r.actionRef ?? "— none (deny path)")}
       </div>
       {!compact && r.factSnapshot.length > 0 && (
         <div>

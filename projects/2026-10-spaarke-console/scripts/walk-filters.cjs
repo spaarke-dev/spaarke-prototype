@@ -12,6 +12,8 @@ require("fs").mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch({ channel: "chrome" });
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, colorScheme: "light" });
   const page = await ctx.newPage();
+  // v3 (the wizard) is the default now; this walkthrough covers the v2 in-pane review.
+  await page.addInitScript(() => { try { localStorage.setItem("spaarke-console-proto-prefs.v3", JSON.stringify({ layout: "v2" })); } catch { /* ignore */ } });
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") errors.push(`[${m.type()}] ${m.text()}`); });
