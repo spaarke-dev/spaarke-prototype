@@ -1,6 +1,6 @@
 # Current Task State — Spaarke Console prototype (2026-10)
 
-> **Last Updated**: 2026-10-02 (v3 decision wizard built after the owner's review of v2.1 — **not yet committed**)
+> **Last Updated**: 2026-10-04 17:35 (by context-handoff, before a computer restart). v3 committed and pushed.
 > **Recovery**: read **Quick Recovery**, then [`HANDOFF.md`](HANDOFF.md) (the UI contract), then
 > [`README.md`](README.md) (the design log: v3 section first, then v2, then findings 1–23).
 
@@ -13,11 +13,11 @@
 | **What** | Mode 1 UX prototype of the **Spaarke Console** (Assistant · Workspace · Context) for the ontology platform: worklist of rule-raised issues, the **decision wizard**, Decision Record |
 | **Phase** | Design iteration. **v3 (decision wizard)** is the candidate UI contract; **owner review of v3 pending** |
 | **Work here** | **`c:\code_files\spaarke-prototype-wt-spaarke-console\projects\2026-10-spaarke-console`** — a git worktree |
-| **Branch** | `feature/2026-10-spaarke-console`, tracking `origin/feature/2026-10-spaarke-console` (github.com/spaarke-dev/spaarke-prototype). Pushed: v2.1 content `b4af4e1` (what the *pushed* HANDOFF pins), checkpoints `50cfa7d`, `91cd3f5`. **v3 is uncommitted in the working tree** |
-| **Run** | `npm install` (done) → `npm run dev` → http://localhost:5176 |
+| **Branch** | `feature/2026-10-spaarke-console`, tracking `origin/feature/2026-10-spaarke-console` (github.com/spaarke-dev/spaarke-prototype). **v3 content `0cc1548`** (what HANDOFF pins), then this checkpoint commit. Earlier: v2.1 `b4af4e1`, checkpoints `50cfa7d`, `91cd3f5`. Working tree clean after push. No PR (not requested) |
+| **Run** | `npm install` (done) → `npm run dev` → http://localhost:5176 (the dev server does **not** survive the restart — start it again) |
 | **Verify** | `npm run build` (clean) · `node scripts/walk-wizard.cjs` (14 steps, v3) · `node scripts/walk-v2.cjs` (14) · `node scripts/walk-filters.cjs` (7). Last run: all pass, **0 console errors** |
 | **Status** | In progress, no blockers |
-| **Next action** | Show the owner v3. When they approve a commit: commit the content, then a second commit that sets HANDOFF's `pinned commit` to the content hash (it reads `(set on commit)` now), then push |
+| **Next action** | Start `npm run dev`, then ask the owner for their review of v3 (walk them through README → *Five-minute walkthrough (v3)*). Open questions to raise: `WizardModal` vs `WizardShell` host (HANDOFF §4.1); explicit dismiss (Escape doesn't close); the stale `design.md` pointer and D-2 (finding 18) |
 
 ### ⚠️ Things that will bite a fresh session
 
@@ -47,6 +47,22 @@
     force layout v2 with `addInitScript`.
 11. **Wizard content blocks must not shrink**: `contentArea` has `"& > *": { flexShrink: 0 }`. Without it, an
     `overflow: hidden` block (the Confirm summary) collapsed to an empty strip on a long step.
+
+### Files modified in the v3 session (all committed in `0cc1548`)
+
+- `src/wizard/DecisionWizard.tsx` · `WizardFrame.tsx` · `FollowOnGrid.tsx` — **new**: the decision wizard and its chrome
+- `src/model/types.ts` · `mockData.ts` · `derive.ts` · `store.tsx` — decision plan, `excludes`, follow-ons, multi-action record, browse set
+- `src/decision/Gate.tsx` — generic `Fields`; `AlsoResolves` takes `others`
+- `src/kit/Kit.tsx` · `KitView.tsx` — kit updated for v3 (wizard, plans, Next steps, status bar); `RecordRow` *Open ›*
+- `src/shell/*`, `src/workspace/*`, `src/context/ContextPane.tsx`, `src/assistant/*`, `src/ui/DecisionEntry.tsx` — wiring, layout v3
+- `scripts/walk-wizard.cjs` (new) · `walk-v2.cjs` · `walk-filters.cjs` — v3 walkthrough; older ones pinned to layout v2
+- `HANDOFF.md` (v3 contract) · `README.md` (v3 section, findings 18–23) · `current-task.md` · `screenshots/v3/` (21)
+
+### Critical context
+
+v3 answers the owner's review of v2.1 point by point (README v3 table). It is the candidate contract, **not signed off**.
+The decision to recommend `WizardModal` over the `WizardShell` the owner showed comes from ADR-050 and is the first
+thing to confirm with them.
 
 ---
 
@@ -106,7 +122,6 @@ owner; don't edit `design.md` from here**:
 | Item | Notes |
 |---|---|
 | **Owner review of v3** | First thing to ask for |
-| **Commit + push v3** | Not requested yet. Two commits (content, then HANDOFF pin), then push the feature branch |
 | `design.md` updates (ontology project) | Pointer path + version, D-2 for findings 18/21, criterion-7 wording — see *The ontology project*. Owner's call |
 | Host choice: `WizardModal` vs `WizardShell` | HANDOFF §4.1 recommends `WizardModal` (ADR-050). Confirm with the owner — their example (Create New Matter) is `WizardShell` |
 | **Do lane** (Daily Briefing tasks) | Now has a natural feed: v3's *Add To Do / Assign Work* follow-ons (finding 21). Tasks via Temporal rules (BR-2), own count cards, resolution on the task, no Decision Record (BR-1) |

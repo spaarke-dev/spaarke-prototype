@@ -8,7 +8,7 @@
 > **Contract version**: **v3 — the decision wizard** (2026-10-02, after the owner's review of v2.1). v2's in-pane review
 > and v1 are superseded; both remain in the app only for comparison (**Prototype → Layout**).
 > **Sign-off**: ⏳ pending owner review of v3. Until signed off, treat this as the candidate contract.
-> **Source**: `github.com/spaarke-dev/spaarke-prototype` · `projects/2026-10-spaarke-console/` · branch `feature/2026-10-spaarke-console` · pinned commit **`(set on commit)`**
+> **Source**: `github.com/spaarke-dev/spaarke-prototype` · `projects/2026-10-spaarke-console/` · branch `feature/2026-10-spaarke-console` · pinned commit **`0cc1548`**
 
 ---
 
