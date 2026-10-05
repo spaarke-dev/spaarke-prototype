@@ -9,6 +9,8 @@ import { rankOpen } from "../model/derive";
 import { useConsole, type WorkspaceTab } from "../model/store";
 import { WorklistView } from "./WorklistView";
 import { WorklistV2 } from "./WorklistV2";
+import { WorklistV3 } from "./WorklistV3";
+import { EmailReviewView } from "../email/EmailReviewView";
 import { ReviewView } from "../review/ReviewView";
 import { DecisionRecordView, PoliciesView } from "./RecordAndPolicies";
 
@@ -27,7 +29,9 @@ const GROUP_LABEL: Record<GroupBy, string> = { matter: "Matter", flag: "Flag", c
 export const WorkspacePane: React.FC = () => {
   const s = useStyles();
   const { state, dispatch } = useConsole();
-  const open = rankOpen(state.flags, state.matters).length;
+  const v3 = state.layout === "v3";
+  const open = rankOpen(state.flags, state.matters).length + (v3 ? rankOpen(state.flags, state.matters, "Do").length : 0);
+  const emails = state.emails.filter((e) => e.status === "To review").length;
   // v2 reviews inside this pane; v3 decides in the wizard modal, over the list.
   const inPaneReview = !!state.review && state.layout === "v2";
   return (
@@ -36,6 +40,7 @@ export const WorkspacePane: React.FC = () => {
         <TabList selectedValue={state.workspaceTab} onTabSelect={(_e, d) => dispatch({ type: "set", patch: { workspaceTab: d.value as WorkspaceTab } })}
           aria-label="Workspace views">
           <Tab value="worklist" onClick={() => inPaneReview && dispatch({ type: "review-close" })}>Worklist ({open})</Tab>
+          {v3 && <Tab value="email">Email Review ({emails})</Tab>}
           <Tab value="record">Decision Record</Tab>
           <Tab value="policies">Rules</Tab>
         </TabList>
@@ -62,7 +67,8 @@ export const WorkspacePane: React.FC = () => {
         )}
       </div>
       <div className={inPaneReview && state.workspaceTab === "worklist" ? s.bodyFixed : s.body} key={state.workspaceTab}>
-        {state.workspaceTab === "worklist" && (inPaneReview ? <ReviewView /> : state.layout === "v1" ? <WorklistView /> : <WorklistV2 />)}
+        {state.workspaceTab === "worklist" && (inPaneReview ? <ReviewView /> : state.layout === "v1" ? <WorklistView /> : v3 ? <WorklistV3 /> : <WorklistV2 />)}
+        {state.workspaceTab === "email" && v3 && <EmailReviewView />}
         {state.workspaceTab === "record" && <DecisionRecordView />}
         {state.workspaceTab === "policies" && <PoliciesView />}
       </div>

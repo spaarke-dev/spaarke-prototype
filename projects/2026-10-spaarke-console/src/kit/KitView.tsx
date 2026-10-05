@@ -5,14 +5,14 @@ import {
   makeStyles, shorthands, tokens,
 } from "@fluentui/react-components";
 import {
-  ArrowLeftRegular, CalendarAddRegular, ClockAlarmRegular, MailRegular, MoneyRegular, PersonArrowRightRegular, TaskListAddRegular,
-  TaskListLtrRegular,
+  ArrowLeftRegular, CalendarAddRegular, ClockAlarmRegular, MailInboxCheckmarkRegular, MailRegular, MoneyRegular, PersonArrowRightRegular,
+  TaskListAddRegular, TaskListLtrRegular,
 } from "@fluentui/react-icons";
 import { matterById, useConsole } from "../model/store";
 import { ACTIONS, DECISIONS, FLAGS, FOLLOW_ONS, NEXT_STEPS, POLICIES, WORK_TYPES } from "../model/mockData";
 import { decisionPlan, excludes, workTypeOf } from "../model/derive";
 import {
-  CountFilters, Disclosure, EvidenceLine, MatterCard, ObjectLink, RecordRow, StatusChip,
+  AggregateCard, CountFilters, Disclosure, EvidenceLine, MatterCard, ObjectLink, RecordRow, StatusChip,
 } from "./Kit";
 import { BrowseNav, WizardStepper } from "../wizard/WizardFrame";
 import { FollowOnGrid } from "../wizard/FollowOnGrid";
@@ -74,7 +74,11 @@ export const KitView: React.FC = () => {
   const v3 = state.layout === "v3";
 
   const verbs: [string, string, string, string][] = [
-    ["Decide (changes something)", "The decision wizard: one step per rule action — Skip what you don't need — then Next steps, then Confirm records it", "DecisionWizard (shared WizardModal)", "A choose-one list when actions can be combined; a decision control outside the wizard; a bare action button in a list row"],
+    ["Decide or do (changes something)", "The decision wizard, for both lanes: one step per rule action — Skip what you don't need — then Next steps, then Confirm records it", "DecisionWizard (shared WizardShell)", "A choose-one list when actions can be combined; a decision control outside the wizard; a bare action button in a list row; a second wizard for tasks"],
+    ["Review an email", "The same wizard, with the email beside every step: Related to → Field updates → Tasks → Next steps → Confirm", "EmailWizard (same shell, three panes)", "Buttons that write on click; a Save that only closes; tab chips that count instead of a stepper"],
+    ["Write a rule", "The same wizard: Basics → Condition → Wording → Actions → Scope & noise → Test → Save", "RuleWizard (same shell)", "A raw form over the rule's JSON; saving without a test run; editing a saved version"],
+    ["Close with unrecorded work", "Ask first, nested inside the modal: Keep · Discard", "DiscardDialog (ConfirmModal, nested)", "Losing work silently; a confirmation opened beside the modal (it leaves the modal hidden from assistive tech)"],
+    ["Point to work elsewhere", "One row with a count and a link to the other surface; never counted in the lanes", "AggregateCard", "Listing another surface's items in the worklist"],
     ["Add follow-on work", "Checkbox cards on the Next steps step; each card adds a step before Confirm", "FollowOnGrid (shared)", "Follow-on buttons scattered through other steps"],
     ["Open a thing", "Text link ending in ›", "ObjectLink", "A button, or an icon-only link"],
     ["Reveal detail", "Chevron + label; closed by default", "Disclosure", "Hover-only content, icon-only toggles, nested expanders"],
@@ -87,15 +91,16 @@ export const KitView: React.FC = () => {
   ];
 
   // The data that feeds the wizard: one representative open issue per rule.
-  const plans = ["SIG-20931", "SIG-20877", "SIG-20902"].map((id) => {
+  const plans = ["SIG-20931", "SIG-20877", "SIG-20902", "SIG-20941", "SIG-20945"].map((id) => {
     const f = seedFlag(id);
     const plan = decisionPlan(f);
     const steps = plan.actions.map((a, i) => {
       const by = plan.actions.slice(0, i).filter((b) => excludes(a, b)).map((b) => `“${ACTIONS[b].label}”`);
       return by.length ? `${ACTIONS[a].label} (drops out if ${by.join(" or ")} is taken)` : ACTIONS[a].label;
     });
+    const policy = POLICIES.find((p) => p.code === f.policyCode)!;
     return {
-      rule: POLICIES.find((p) => p.code === f.policyCode)!.shortName,
+      rule: `${policy.shortName} (${policy.lane})`,
       work: WORK_TYPES.find((w) => w.id === workTypeOf(f))?.label ?? "",
       steps: steps.join(" · "),
       next: (NEXT_STEPS[workTypeOf(f) ?? "ask"] ?? []).map((c) => FOLLOW_ONS[c].label).join(" · "),
@@ -103,7 +108,11 @@ export const KitView: React.FC = () => {
   });
 
   const existing: [string, string][] = [
-    ["DecisionWizard", "WizardModal — the SprkModal wizard preset ADR-050 requires — with the WizardStepper look of Create New Matter. Needs small preset changes: forward `nav`, a “skipped” step state, Next-disabled and finish label, a read-only footer (HANDOFF §4.1)"],
+    ["DecisionWizard · RuleWizard · EmailWizard", "WizardShell — what every shipped wizard runs on (Create New Matter included); WizardModal has no production consumer. Three additions: SprkModal's ‹ N of M › `nav`, a status-bar slot with a read-only mode, a “skipped” step state — and re-base its envelope on SprkModal so ADR-050's one shell holds (HANDOFF §4.1)"],
+    ["EmailWizard", "Replaces the step-free body of ReconciliationBrowseShell (SprkModal xl, `nav`, explicit dismiss — already right). Suggested changes: HANDOFF §9"],
+    ["DiscardDialog", "ConfirmModal, rendered inside the wizard's tree; BrowseModal.onBeforeNavigate is the existing seam for the same check on ‹ ›"],
+    ["AggregateCard", "New — a MatterCard-shaped row with a count and a link. Not a Signal (spec A-5)"],
+    ["Admin (rules, categories…)", "A Console admin area. D-3 put authoring in the model-driven app; save-time validation, the wording check and the dry run need server logic an MDA form can't host (README finding 31)"],
     ["FollowOnGrid", "Exists (WizardFollowOns) — use as-is. Pass a canonicalOrder that ends in the Confirm step so follow-on steps land before it"],
     ["BrowseNav", "SprkModal `nav` prop (‹ N of M ›), as used by BrowseModal"],
     ["StatusBar", "Fluent MessageBar, rendered first in the wizard's content"],
@@ -227,12 +236,19 @@ export const KitView: React.FC = () => {
             emptyHint="No follow-on actions selected — click Next to confirm." />
         </Section>
 
+        <Section title="AggregateCard" use="In the worklist's Do lane: a count of work that lives on another surface (Email Review), and a link there. Its count is not in the lane's cards — it isn't a work item."
+          never="Listing that surface's items in the worklist; adding its count to a lane.">
+          <AggregateCard icon={<MailInboxCheckmarkRegular />} title="Eight emails await a match confirmation"
+            detail="4 to confirm · 2 to choose between · 2 with no good match — not counted above" linkLabel="Email Review" onOpen={() => undefined} />
+        </Section>
+
         <Section title="StatusBar" use="The top of every step of a decided item: how it closed, who, when, which record. Success when someone acted; informational otherwise."
           never="A decided item without one; a second banner.">
           <div className={s.stack}>
             <StatusBar flag={seedFlag("SIG-20850")} dr={seedDr("DR-0106")} justRecorded={false} openLeft={0} />
             <StatusBar flag={seedFlag("SIG-20790")} dr={seedDr("DR-0104")} justRecorded={false} openLeft={0} />
             <StatusBar flag={seedFlag("SIG-20861")} justRecorded={false} openLeft={0} />
+            <StatusBar flag={seedFlag("SIG-20930")} dr={seedDr("DR-0107")} justRecorded={false} openLeft={0} />
           </div>
         </Section>
 
@@ -256,10 +272,10 @@ export const KitView: React.FC = () => {
           ]} />
         </Section>
 
-        <Section title="StatusChip" use="Every lifecycle and decision state in lists: worklist, Context, Decision Record."
+        <Section title="StatusChip" use="Every lifecycle and decision state in lists: worklist, Context, Decision Record. “Done” is an Authorized record whose class is Routine."
           never="Another badge style for a state.">
           <div className={s.row}>
-            {(["Open", "Acted", "Dismissed", "ConditionCleared", "Superseded", "PolicyRetired", "Authorized", "Rejected"] as const).map((x) => <StatusChip key={x} state={x} />)}
+            {(["Open", "Acted", "Dismissed", "ConditionCleared", "Superseded", "PolicyRetired", "Authorized", "Denied", "Done"] as const).map((x) => <StatusChip key={x} state={x} />)}
           </div>
         </Section>
 

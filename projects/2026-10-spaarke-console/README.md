@@ -18,9 +18,142 @@ npm run dev     # http://localhost:5176
 
 ---
 
+## v4 — lanes, Email Review, admin (after the v3 review, 2026-10-05)
+
+**v4 is the default.** It keeps v3's decision wizard and adds what the owner asked for in round 3. (Internally the
+layout key is still `v3` — the wizard layout didn't change, so saved preferences keep working.)
+
+### Feedback → change
+
+| Feedback | What v4 does |
+|---|---|
+| *"Why are there 2 different modal templates? What is the difference?"* | Answered in [`HANDOFF.md`](HANDOFF.md) §4.1. `WizardShell` is the wizard **engine** every shipped wizard runs on (*Create New Matter* included); `WizardModal` is a thin `SprkModal` **preset** from the ADR-050 work with no production consumer. **Recommendation changed to `WizardShell`**, with three additions, re-based on `SprkModal` (finding 24) |
+| *"Wizard close should require explicit close so that the user does not inadvertently lose work"* | Decided and kept: Escape and the backdrop don't close any wizard. **And** × / Cancel / Close now ask first when anything in the review is unrecorded — *Discard what you haven't recorded?*, listing the items, **Keep deciding** or **Discard and close** (finding 25). The same in Email Review and the rule editor |
+| *"Ensure the ontology-r1 project is using the latest prototype"* | HANDOFF is re-pinned to v4 and opens with a *What changed since v3* table for anyone who built on it. The ontology project's `design.md` and `spec.md` still point at the old path and *"v2.1, findings 1–17"* — see *For the ontology project* below |
+| *"The worklist would also include tasks and To Dos with similar decision capture"* | A **Do lane** below the Decide lane: overdue tasks, tasks coming due, work assignments past their response date, overdue To Dos. **Same row, same wizard, same Decision Record** — *Mark complete · Reschedule · Reassign*, or *Send a reminder · Extend response date · Record the response*, each a skippable step, then Next steps and Confirm. Every record carries its **class** — *Routine* (your own work, done), *Judgement*, or *Dismissal* — derived from what was done and shown before recording (findings 26–29, 33) |
+| *"Email Review … make suggestions so that it is consistent with the new Decision modal"* | **Email Review tab** (and one *"Eight emails await a match confirmation"* row in the Do lane): the reconciliation modal rebuilt in the wizard pattern — stepper instead of tab chips, the email beside every step, *Related to → Field updates → Tasks → Next steps → Confirm*, nothing written until Confirm, one Decision Record, *Not matter work* with a reason, read-only reviewed emails under a status bar. The thirteen suggestions are in HANDOFF §7 (findings 35–39) |
+| *"Design how users will write and manage the policies and other ontology admin areas"* | **Admin** in the top bar — **Ontology admin**: Rules (list, a rule's page, enable/disable, retire, and the **rule wizard**: Basics → Condition → Wording → Actions → Scope & noise → Test → Save), Classification categories, Actions (read-only), Suppression, Health, Access & audit. HANDOFF §8 (findings 30–32) |
+
+### For the ontology project
+
+The ontology project's documents point at this prototype as their UI/UX contract, but at a stale copy:
+
+- `design.md` (rev 11, header and §11) and `spec.md` (header, §8.2) cite `c:\code_files\spaarke-prototype\projects\2026-10-spaarke-console\`
+  *"(v2.1, findings 1–17)"*. They should cite **[`HANDOFF.md`](HANDOFF.md) on branch `feature/2026-10-spaarke-console`
+  at its pinned commit, findings 1–40**.
+- Decisions those documents state that v3/v4 change or sharpen: D-2 needs **1 decision : N actions** (finding 18) and a
+  **record class** (already FR-19); criterion 7's *"outcome cards and a gate host"* became the wizard; FR-27's
+  `OutcomeCard` reuse no longer applies to the decision surface; D-3's *"MDA authors"* is challenged by finding 31;
+  D-12's triggers miss filing (finding 39); the docs disagree on whether an email awaiting a match is a Signal (finding 37).
+
+### Findings (v4)
+
+**24. `WizardModal` has no production consumer — the host is `WizardShell`.** *(corrects finding 22)* v3 recommended
+the `WizardModal` preset from ADR-050's wording (*"every new modal MUST be a thin config of SprkModal or a preset"*).
+Checked against the code: only its own tests import it, while `CreateRecordWizard`, Work Assignment, Summarize Files,
+Document Email, Document Upload and SPE Admin all use `WizardShell`. The decision wizard needs `WizardShell`'s engine
+(dynamic steps, `canAdvance`, `isSkippable`), so building on `WizardModal` would mean re-creating that engine in a
+second place — the duplication ADR-050 was written to stop. The right move is to finish ADR-050's job on `WizardShell`:
+replace its own `Dialog` with `SprkModal`, which also brings the ‹ N of M › nav for free.
+
+**25. Explicit dismiss protects against a stray key, not against a deliberate ×.** The owner's reason for explicit
+close is *not losing work*, and a draft can still be lost by clicking × on purpose without remembering what was
+entered three items back. So the wizard asks — only when something in the browse set is actually unrecorded, and it
+lists those items. Opening and browsing without choosing anything closes at once. Production has the seam already
+(`BrowseModal.onBeforeNavigate`, `RecordNavigationModalShell`'s dirty-check); `WizardShell` needs an
+`onBeforeClose`.
+
+**26. The Do lane needed no Do-specific UI.** Tasks, To Dos and work assignments went through the same `IssueLine`,
+`MatterCard`, wizard, Confirm and record with three data changes: a **lane** on the rule, the subject's **due date and
+assignee** on the item (for *5d overdue* / *due 2 Oct*), and **dismiss reasons per lane** (*Already done outside
+Spaarke · Not mine · No longer needed* — "Already approved offline" means nothing for a task). That is FR-25's *"one row
+component, data-driven variants"* holding across lanes. One thing the Decide lane has that the Do lane must not:
+**Also resolve** — finishing one task never finishes another, so Confirm offers it only for Decide issues.
+
+**27. The record class is derivable — and worth showing before recording.** Spec A-2 maps actions to classes; the
+wizard can therefore say on Confirm *"Recorded as Routine — your own work, done; filtered out of the Report Card.
+Adding a Next step makes it a Judgement."* Two gaps: **Reassign** and **Extend response date** are in neither A-2's
+Routine list (*complete, reschedule*) nor its Judgement list (*send email, follow-on, close record*). The prototype calls
+them Routine. A ruling is needed, because the Report Card reads the class.
+
+**28. `sprk_decisionoutcome` reads wrong for routine work.** Its values (*Authorized / Denied / Dismissed*) are
+gate-shaped; a completed task recorded as *Authorized* tells nobody anything. The prototype keeps the stored value and
+**displays** a Routine record as **Done**. Either keep that display mapping (cheap) or add *Completed* to the choice.
+
+**29. A Do-lane rule must declare its work type.** v2.1 derived *what has to be done* from the rule's recommended
+action. In the Do lane, *Mark complete* is the recommendation for both *overdue* and *due soon*, so the count cards can't
+be split that way. The rule declares it (`workType` on the policy). There is no such column in the schema draft.
+
+**30. The decision plan has no schema home.** The wizard is fed an **ordered action list** (recommendation first), the
+**Next-steps cards**, and (from the action catalog) the **exclusions**. `sprk_policyversion.sprk_proposedaction` is a
+single text field. The plan belongs **on the version** — a JSON column, or an ordered N:N to the actions — so changing
+the plan is a new version and an old decision stays explicable. The rule wizard's *Actions* step writes it there.
+
+**31. Rule authoring can't be a model-driven form — revisits D-3.** Three things must happen *when a rule is saved*:
+the body is validated and refused if invalid (FR-08), the wording is checked against what the condition reads (§0.3,
+NFR-02), and the rule is dry-run against current data before it can go live. All three are server logic. An MDA form
+can host them only through a plugin, and ADR-002 forbids plugins. So authoring is a Console admin area over a BFF
+endpoint; the MDA keeps raw-row inspection. Owner decision needed.
+
+**32. After a first or second dismissal, nothing stops the next run re-raising it.** D-11 settles the third dismissal
+(suppress for 30 days). It says nothing about the first two: the nightly pass re-evaluates, the condition still holds,
+and `sprk_dedupekey` upserts — onto a *Resolved* row, which the spec doesn't define (reopen it? create a new one? skip
+it forever?). Without an answer, a dismissal lasts until 06:00. The prototype keeps a **quiet window** per rule (14
+days on the Decide rules) and the rule editor exposes it, labelled as unresolved.
+
+**33. To Dos need their own rule, and it is unlike every other.** BR-2's three Do rules cover tasks and work
+assignments; the owner's ask includes To Dos, so the prototype adds *Overdue To Do*. FR-30 notes `sprk_todo` is
+**per-user by construction** — this is the only rule whose scope is "the reader". And a To Do with no matter has no
+grouping key, while `sprk_signal.sprk_matter` is required: such To Dos are either excluded or need a "No matter" group.
+
+**34. The closed rule-type set is enough — if Do rules are Thresholds.** Overdue / due soon / response overdue are
+Thresholds on *days past (or until) a date*; the SLA rule is an Existence (an outbound inquiry exists, a linked reply
+doesn't). The prototype's earlier *SlaDefinition* and *AllowList* types are gone. Moving `TaskOverdueDaysPast = 5` into
+the rule makes its value a choice; the prototype uses *1 day*, which surfaces more than today's briefing does.
+
+**35. In Email Review the evidence can't be a step.** The decision wizard puts *What was found* first; for an email,
+every later step (which record, which field, which task) cites the email. So the email is a **persistent middle pane**
+between the stepper and the step — the deployed two-pane layout, kept, with the stepper added. The `wide` size
+(80vw) carries three panes; the decision wizard stays at `wizard`.
+
+**36. The deployed modal has two commit models at once.** Confirm, Accept and Create write on click; Save writes
+nothing and only closes. Users can't review a filing as a whole, and *Save* misleads. The wizard pattern gives one: stage
+everything, record once.
+
+**37. An email's Decision Record may have no matter — and the documents disagree about whether it is a Signal.**
+*Not matter work* (and filing to a contact) leaves no matter, but `sprk_decisionrecord.sprk_matter` is required. Design
+§5.1 reason 3 and spec A-5 say an email awaiting a match **is not a Signal**; schema-draft §6 and decision 28b keep it on
+the shared mechanism with `sprk_countstowardsuppression = No` "on that rule". The prototype follows decision 28b: a
+*Switch* rule (*Email awaiting a match*) on its own surface, never suppressing, writing Decision Records whose matter
+may be empty.
+
+**38. A field update must not change a gated field.** The deployed Fields tab would apply an AI-proposed *Budget*
+change like any other field. That bypasses *Revise budget*'s gate **and** writes no `sprk_budgetrevision` — so Path B's
+clause 2 (*no budget revision since*) never sees it and the rule keeps firing on a budget that was, in fact, changed.
+Gated fields need to be marked and routed to their action.
+
+**39. D-12's triggers miss filing.** The classification hook fires when an email is classified, which is usually
+before it has a matter. Clause 1 needs the email *on the matter*, so a Fee / Scope email that waits in Email Review
+raises nothing when it is finally filed — until the nightly run. Filing (association confirmed) should be a third
+trigger. The prototype does it: filing the Northgate email raises the Decide issue at once and the status bar says so.
+
+**40. A confirmation opened beside a modal hides the modal from assistive tech.** Fluent marks other modal surfaces
+`aria-hidden` while an alert dialog is open, and with the alert rendered as a **sibling** it didn't restore the wizard's
+surface — still visible, but gone from the accessibility tree and unreachable by keyboard tests. Rendered **inside**
+the wizard's tree it restores correctly. Worth checking every `SprkModal` + `ConfirmModal` pair in production.
+
+### What v4 supersedes
+
+- v3's recommendation of `WizardModal` (finding 22) → `WizardShell` (finding 24).
+- *"Authoring lives in the model-driven app"* (D-3 recommendation below, v1–v3 Rules view) → Ontology admin, pending the owner's decision on finding 31.
+- *Rejected* as a decision outcome → *Denied* (the schema's word).
+- *"Suppressed until re-raised"* → suppressed for 30 days (D-11).
+
+---
+
 ## v3 — the decision wizard (after the v2.1 review, 2026-10-02)
 
-**v3 is the default.** v2 (in-pane review) and v1 stay available under **Prototype → Layout** for comparison.
+v3's wizard is the base v4 builds on. v2 (in-pane review) and v1 stay available under **Prototype → Layout** for comparison.
 
 ### Feedback → change
 
@@ -215,7 +348,9 @@ can be hosted five ways, so the hosts compare on equal content:
 - [x] v2.1: count filter cards (owner asked for filters instead of a "why it fired" graphic)
 - [x] Owner review of v2.1 (2026-10-02): *use the wizard modal; Next steps; actions as separate skippable steps; decided items in the same wizard with a status bar; browse ‹ › in the header*
 - [x] v3: decision wizard. 14-step scripted walkthrough, 0 console errors, light and dark; screenshots in `screenshots/v3/`. v2 and filter walkthroughs still pass
-- [ ] Owner review of v3
+- [x] Owner review of v3 (2026-10-05): *why two modal templates; explicit close confirmed; tasks and To Dos in the worklist; Email Review consistent with the wizard; design the admin*
+- [x] v4: Do lane, record class, discard check, Email Review in the wizard pattern, Ontology admin. 17-step walkthrough (`walk-v4.cjs`), 0 console errors, light and dark; screenshots in `screenshots/v4/`. v3, v2 and filter walkthroughs still pass
+- [ ] Owner review of v4 — and the decisions it raises: host (`WizardShell`), admin in the Console (finding 31), the open spec gaps (findings 27, 29, 30, 32, 33, 37, 39)
 - [ ] Kit agreed as the Console's component contract
 - [ ] Findings triaged into `design.md` (D-2, D-3, `sprk_signal` shape)
 - [ ] Experiment archived
@@ -239,6 +374,10 @@ can be hosted five ways, so the hosts compare on equal content:
 design left open ("does the worklist read signals or matters?"): it reads signals and groups by the matter lookup.
 
 ### Console, MDA, or both? Both, split by verb
+
+> **Revisited in v4 (finding 31):** authoring moves to the Console's Ontology admin, because saving a rule needs
+> validation, a wording check and a dry run — server logic an MDA form can't host without a plugin. The MDA keeps
+> raw-row inspection and audit views. The table below is the v1–v3 position.
 
 | Console (act) | Matter Management MDA (author, administer, audit) |
 |---|---|
@@ -350,7 +489,28 @@ the risk tier declared on the Action, not inferred.
   does not rebuild navigation; it adds tiled panes, a *Decide in* switcher, source health in the top bar, and object search.
 - **Sentence wording, policy name and action set** differ from the target row, per finding 1.
 - **Dates** are moved to Sep/Oct 2026 (the prototype's "now" is Thu 1 Oct 2026, 09:12).
-- **A read-only Rules view** was added. Action rate, dormancy and versions need a home; authoring stays in the MDA.
+- **A read-only Rules view** was added. Action rate, dormancy and versions need a home. (v4 adds authoring, in Admin — finding 31.)
+
+## Five-minute walkthrough (v4)
+
+1. The worklist: **Decide** above **Do**, each with its own count cards; the narrative counts the Do lane; the Do lane
+   starts with *Eight emails await a match confirmation*.
+2. Do lane → *“Draft deposition outline — Whitfield” was due 26 Sep*. The same wizard: **Mark complete** (Reschedule and
+   Reassign drop out), Next steps, **Confirm** says *Recorded as Routine*. **Record decision** → *Done*, class Routine.
+3. **Next open item**: skip *Mark complete*, **Reschedule** with a reason, add a **To Do** → Confirm says *Judgement*.
+4. **Next open item** (*Okafor Lane — response overdue*): change the reminder's subject, then **×** → *Discard what you
+   haven't recorded?* → **Keep deciding** → **×** → **Discard and close**.
+5. **Chase a response** card filters the Do lane only. **Show all**.
+6. The email row → **Email Review**: count cards, calm rows. Open **Northgate — additional work on the closing set**:
+   the match is preselected; **Field updates** (Apply the close date; *Budget* is not a field update); **Tasks** (Create);
+   **Next steps** → *Reply to sender*; **Confirm** → **File & record** → *A rule now holds* → **See it on the worklist**:
+   *Six issues to decide*, Northgate among them.
+7. Email Review → *Lunch & learn* → **Not matter work** → *Marketing or event* → record: a Dismissal that never counts
+   toward suppression.
+8. **Decision Record** → *Routine*: filtered on read by class.
+9. **Admin** → *Spend threshold* → **New version** → Condition limit **0.95** → Wording: add `{budget.amount}` and see
+   it refused; take it out → **Test** (Northgate would be new; Corvex is suppressed) → **Publish v3**.
+10. **All rules → New rule** (saves Off) · **Classification** · **Health** · **Access & audit**. Script: `node scripts/walk-v4.cjs`.
 
 ## Five-minute walkthrough (v3)
 
@@ -397,17 +557,20 @@ the risk tier declared on the Action, not inferred.
 |---|---|
 | `src/model/types.ts` | The row contract as types: flag, clause, evidence tier, action definition, Decision Record |
 | `src/model/mockData.ts` | All seed data: sources, policies (with versions), matters, flags (open and every closed state), Decision Record, actions |
-| `src/model/store.tsx` | Reducer: record a multi-action decision (v3), commit (v1/v2), reject, dismiss and suppression, stage, sweep (Condition cleared), reply, lift suppression, review browse |
-| `src/model/derive.ts` | Deterministic ranking and grouping, action rate, `unmappedClaims()`, and the decision plan: `decisionPlan`, `liveActions` (exclusions), step summaries and Next-steps drafts |
+| `src/model/store.tsx` | Reducer: record a multi-action decision (both lanes), Do-lane actions, record an email review (and the rule it can wake), rule save / enable / retire, category save, commit (v1/v2), reject, dismissal and D-11 suppression, sweep, reply, lift suppression, browse |
+| `src/model/derive.ts` | Deterministic ranking and grouping per lane, action rate, `unmappedClaims()`, `unreadTokens()` (the §0.3 wording check), `recordClassOf()`, and the decision plan: `decisionPlan`, `liveActions` (exclusions), step summaries and Next-steps drafts |
 | `src/kit/Kit.tsx` · `KitView.tsx` | **Component kit** (one shape per verb) and its live reference page, including the decision plans |
-| `src/wizard/DecisionWizard.tsx` | **v3 decision wizard**: plan → steps, Skip, exclusions, Next steps, Confirm, per-issue drafts, and the read-only decided view with its status bar |
-| `src/wizard/WizardFrame.tsx` · `FollowOnGrid.tsx` | Visual mirrors of the shared `SprkModal` + `WizardModal` (with the `WizardStepper` look) and `FollowOnGrid`. Not for porting; see HANDOFF §2 |
+| `src/wizard/DecisionWizard.tsx` | **The decision wizard**, both lanes: plan → steps, Skip, exclusions, Next steps, Confirm with the record class, per-item drafts, the discard check, and the read-only decided view with its status bar |
+| `src/wizard/WizardFrame.tsx` · `FollowOnGrid.tsx` | Visual mirrors of the shared `WizardShell` (+ SprkModal nav), `ConfirmModal` (`DiscardDialog`) and `FollowOnGrid`. Not for porting; see HANDOFF §2 |
+| `src/workspace/WorklistV3.tsx` | **v4 worklist**: Decide and Do lanes, per-lane count cards, the Do summary in the narrative, the Email Review aggregate row |
+| `src/email/EmailReviewView.tsx` · `EmailWizard.tsx` | **Email Review** tab and its wizard (three panes: stepper, the email, the step) — HANDOFF §7 |
+| `src/admin/AdminView.tsx` · `RulesAdmin.tsx` · `RuleWizard.tsx` · `catalog.ts` | **Ontology admin**: rules list and page, the rule wizard, classification, actions, suppression, health, access — and the simulated validator and dry run |
 | `src/review/ReviewView.tsx` | v2 in-pane review (superseded): What was found → Your decision → Confirm |
 | `src/workspace/WorklistV2.tsx` | v2 list: count filters, matter cards, Start review, closed and suppressed behind Disclosures |
 | `src/workspace/FlagItem.tsx` | v1 row component (all shapes and states in one component) |
 | `src/workspace/Evidence.tsx` | Evidence by tier and *Why this fired* |
 | `src/decision/Gate.tsx` · `containers.tsx` | The gate model and body, and its five hosts |
 | `src/assistant/script.ts` | Scripted answers. The Assistant explains, drafts and proposes, and never decides |
-| `screenshots/v1/` · `v2/` · `v3/` | Captured by scripted walkthroughs (`scripts/walk-v2.cjs`, `walk-filters.cjs`, `walk-wizard.cjs`), light and dark |
+| `screenshots/v1/` · `v2/` · `v3/` · `v4/` | Captured by scripted walkthroughs (`scripts/walk-v2.cjs`, `walk-filters.cjs`, `walk-wizard.cjs`, `walk-v4.cjs`), light and dark |
 
 Throwaway sandbox — no tests, no CI, invented data.

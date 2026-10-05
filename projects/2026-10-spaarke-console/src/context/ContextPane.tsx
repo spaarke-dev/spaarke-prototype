@@ -5,13 +5,13 @@ import {
   Button, Caption1, CounterBadge, Link, Tab, TabList, Text, Tooltip, makeStyles, shorthands, tokens,
 } from "@fluentui/react-components";
 import {
-  BriefcaseRegular, CalendarRegular, DatabaseRegular, DocumentRegular, EyeOffRegular, HistoryRegular, LinkRegular, LockClosedRegular,
+  BriefcaseRegular, CalendarRegular, ClipboardTaskRegular, DatabaseRegular, DocumentRegular, EyeOffRegular, HistoryRegular, LinkRegular, LockClosedRegular,
   MailRegular, MoneyRegular, OpenRegular, PanelRightContractRegular, PersonArrowRightRegular, QuestionCircleRegular, ReceiptRegular,
   SendRegular, TaskListLtrRegular,
 } from "@fluentui/react-icons";
 import type { LinkedObject } from "../model/types";
 import { fmtDate, relative } from "../model/format";
-import { suppressionOf } from "../model/derive";
+import { laneOf, suppressionOf } from "../model/derive";
 import { matterById, sourceById, useConsole, type ContextTab } from "../model/store";
 import { SourceStamp, SectionLabel } from "../ui/bits";
 import { DecisionEntry } from "../ui/DecisionEntry";
@@ -49,7 +49,7 @@ const useStyles = makeStyles({
 
 const LINK_ICON: Record<LinkedObject["kind"], React.ReactElement> = {
   Communication: <MailRegular />, Invoice: <ReceiptRegular />, "Budget revision": <MoneyRegular />, Inquiry: <SendRegular />, Document: <DocumentRegular />,
-  "To Do": <TaskListLtrRegular />, Event: <CalendarRegular />, "Work assignment": <PersonArrowRightRegular />,
+  Task: <ClipboardTaskRegular />, "To Do": <TaskListLtrRegular />, Event: <CalendarRegular />, "Work assignment": <PersonArrowRightRegular />,
 };
 
 export const ContextPane: React.FC = () => {
@@ -92,7 +92,7 @@ export const ContextPane: React.FC = () => {
         onTabSelect={(_e, d) => dispatch({ type: "set", patch: { contextTab: d.value as ContextTab } })} aria-label="Matter context">
         <Tab value="overview">Overview</Tab>
         <Tab value="links">Links ({m.links.length})</Tab>
-        <Tab value="flags">{state.layout !== "v1" ? "Issues" : "Flags"} ({flags.length})</Tab>
+        <Tab value="flags">{state.layout === "v3" ? "Work items" : state.layout !== "v1" ? "Issues" : "Flags"} ({flags.length})</Tab>
         <Tab value="decisions">Decisions ({decisions.length})</Tab>
       </TabList>
 
@@ -131,13 +131,14 @@ export const ContextPane: React.FC = () => {
             </div>
             <div>
               <SectionLabel>Rules on this matter</SectionLabel>
-              {state.policies.filter((p) => p.status !== "Retired").map((p) => {
+              {state.policies.filter((p) => p.status !== "Retired" && !p.surface && (p.lane === "Decide" || (state.layout === "v3" && open.some((f) => f.policyCode === p.code)))).map((p) => {
                 const f = open.find((x) => x.policyCode === p.code);
                 const sup = suppressionOf(state.suppressions, m.id, p.code);
                 let text: string; let icon = <HistoryRegular />;
                 if (p.status === "Dormant") { text = "Dormant — cannot evaluate (source not connected)"; icon = <QuestionCircleRegular />; }
-                else if (f) text = state.layout !== "v1" ? "To decide" : `Open flag ${f.id}`;
-                else if (sup?.permanent) { text = `Suppressed after ${sup.dismissals} dismissals`; icon = <EyeOffRegular />; }
+                else if (f) text = state.layout !== "v1" ? (laneOf(f) === "Do" ? "To do" : "To decide") : `Open flag ${f.id}`;
+                else if (!p.enabled) { text = "Off — saved, not evaluating"; icon = <QuestionCircleRegular />; }
+                else if (sup?.permanent) { text = `Suppressed after ${sup.dismissals} dismissals, until ${fmtDate(sup.until!)}`; icon = <EyeOffRegular />; }
                 else if (sup?.until && sup.until > state.clock) { text = `In a suppression window until ${fmtDate(sup.until)} (${sup.dismissals} of 3)`; icon = <EyeOffRegular />; }
                 else text = `Not firing — last evaluated ${fmtDate(state.run.at)}`;
                 return (
@@ -173,7 +174,7 @@ export const ContextPane: React.FC = () => {
               <LinkRegular aria-hidden />
               <Caption1>Each link shows how Spaarke resolved it. Linked display — not side-by-side display — is what makes this more than a portal.</Caption1>
             </div>
-            {(["Communication", "Inquiry", "To Do", "Event", "Work assignment", "Invoice", "Budget revision", "Document"] as const).map((kind) => {
+            {(["Communication", "Inquiry", "Task", "To Do", "Event", "Work assignment", "Invoice", "Budget revision", "Document"] as const).map((kind) => {
               const items = m.links.filter((l) => l.kind === kind);
               if (!items.length) return null;
               return (

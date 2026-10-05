@@ -11,7 +11,7 @@ import {
 } from "@fluentui/react-icons";
 import { ACTIONS, ME, WORK_TYPES } from "../model/mockData";
 import { daysBetween, fmtDate } from "../model/format";
-import { defaultValues, fill, policyOf } from "../model/derive";
+import { defaultValues, fill, laneOf, policyOf } from "../model/derive";
 import { matterById, nextInquiryId, reviewOrder, useConsole } from "../model/store";
 import { AlsoResolves, Effects, ParamFields, useGate } from "../decision/Gate";
 import { useDecide, useToast } from "../decision/useDecide";
@@ -46,8 +46,10 @@ const useStyles = makeStyles({
 
 function useProgress() {
   const { state } = useConsole();
-  const decided = state.flags.filter((f) => f.closedBy === ME.name && (f.closedAt ?? "") >= "2026-10-01T00:00:00").length;
-  const open = state.flags.filter((f) => f.status === "Open").length;
+  // v2 knows the Decide lane only — the Do lane arrived with v4.
+  const decide = state.flags.filter((f) => laneOf(f) === "Decide");
+  const decided = decide.filter((f) => f.closedBy === ME.name && (f.closedAt ?? "") >= "2026-10-01T00:00:00").length;
+  const open = decide.filter((f) => f.status === "Open").length;
   return { decided, total: decided + open, open };
 }
 
@@ -188,10 +190,11 @@ const ReviewItem: React.FC<{ flagId: string; initialAction?: string }> = ({ flag
 const ReviewDone: React.FC = () => {
   const s = useStyles();
   const { state, dispatch } = useConsole();
-  const today = state.flags.filter((f) => (f.closedAt ?? "") >= "2026-10-01T00:00:00");
+  const decide = state.flags.filter((f) => laneOf(f) === "Decide");
+  const today = decide.filter((f) => (f.closedAt ?? "") >= "2026-10-01T00:00:00");
   const n = (st: string) => today.filter((f) => f.status === st).length;
   const label = WORK_TYPES.find((w) => w.id === state.filter)?.label;
-  const left = state.flags.filter((f) => f.status === "Open").length;
+  const left = decide.filter((f) => f.status === "Open").length;
   return (
     <div className={s.done}>
       <CheckmarkCircleFilled className={s.doneIcon} aria-hidden />

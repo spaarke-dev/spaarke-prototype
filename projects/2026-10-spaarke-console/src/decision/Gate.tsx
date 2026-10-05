@@ -12,7 +12,7 @@ import {
 } from "@fluentui/react-icons";
 import type { ActionDef, DecisionRecord, Flag, Matter, ParamDef, Policy } from "../model/types";
 import { ACTIONS, ME } from "../model/mockData";
-import { defaultValues, factSnapshot, fill, isValid, plainSentence, policyOf, suppressionOf } from "../model/derive";
+import { defaultValues, factSnapshot, fill, isValid, plainSentence, policyOf, recordClassOf, suppressionOf } from "../model/derive";
 import { addDays, fmtDate } from "../model/format";
 import { matterById, nextDecisionId, nextInquiryId, useConsole } from "../model/store";
 import { ClauseMark, PolicyChip, SectionLabel, TierBadge } from "../ui/bits";
@@ -42,7 +42,7 @@ export function useGate(flagId: string, actionId: string, values: Record<string,
   const policy = policyOf(state.policies, flag.policyCode);
   const inquiry = flag.subject.kind === "Inquiry" ? state.inquiries.find((i) => i.id === flag.subject.id) : undefined;
   const ctx = { flag, matter, inquiry, nextInquiryId: nextInquiryId(state), values };
-  const isDismiss = action.id === "dismiss";
+  const isDismiss = action.id === "dismiss" || action.id === "dismiss-work";
   const drId = nextDecisionId(state);
   const others = isDismiss ? [] : state.flags.filter((f) => f.status === "Open" && f.matterId === matter.id && f.id !== flag.id);
 
@@ -53,12 +53,14 @@ export function useGate(flagId: string, actionId: string, values: Record<string,
       effects.push({ text: "Choose a reason to see what dismissing does to suppression." });
     } else if (reason.startsWith("Wrong matter")) {
       effects.push({ text: "Not counted toward suppression — a misresolved flag says nothing about the rule. Sent to Resolution review instead.", tone: "info" });
+    } else if (!policy.countsTowardSuppression) {
+      effects.push({ text: "Recorded, but this rule's dismissals don't count toward suppression.", tone: "info" });
     } else {
       const prior = suppressionOf(state.suppressions, matter.id, policy.code);
       const count = (prior?.dismissals ?? 0) + 1;
       const max = policy.suppression.maxDismissals;
       effects.push(count >= max
-        ? { text: `This is dismissal ${count} of ${max}: ${policy.code} will stop raising Matter ${matter.number} until ${policy.suppression.reRaiseOn}.`, tone: "warning" }
+        ? { text: `This is dismissal ${count} of ${max}: ${policy.code} stops raising Matter ${matter.number} for ${policy.suppression.suppressDays} days, until ${fmtDate(addDays(state.clock, policy.suppression.suppressDays))}.`, tone: "warning" }
         : { text: `Opens a ${policy.suppression.windowDays}-day suppression window, until ${fmtDate(addDays(state.clock, policy.suppression.windowDays))}. Dismissal ${count} of ${max} for this matter under this rule.`, tone: "info" });
     }
     effects.push({ text: `Closes ${flag.id} as Dismissed` });
@@ -70,7 +72,7 @@ export function useGate(flagId: string, actionId: string, values: Record<string,
   const statement = isDismiss ? `Dismiss ${flag.id} on Matter ${matter.number}` : fill(action.verbPhrase, ctx);
   const preview: DecisionRecord = {
     id: drId, at: state.clock, matterId: matter.id, flagIds: isDismiss ? [flag.id] : [flag.id, ...alsoResolves],
-    kind: isDismiss ? "Dismissed" : "Authorized", proposed: isDismiss ? "Dismiss flag" : statement,
+    kind: isDismiss ? "Dismissed" : "Authorized", recordClass: recordClassOf(isDismiss ? [] : [action.id], 0), proposed: isDismiss ? "Dismiss flag" : statement,
     because: plainSentence(flag), policyCode: flag.policyCode, policyVersion: flag.policyVersion,
     gate: action.gate, decidedBy: ME.name, role: ME.role,
     outcome: "Written when you confirm", reason: isDismiss && values.reason ? values.reason + (values.note ? ` — ${values.note}` : "") : undefined,
@@ -241,7 +243,7 @@ export const AlsoResolves: React.FC<{ others: Flag[]; also: string[]; setAlso: (
   if (!others.length) return null;
   return (
     <div>
-      <SectionLabel>{plain ? "Other open issue on this matter" : "Other open flags on this matter"}</SectionLabel>
+      <SectionLabel>{plain ? "Also open on this matter" : "Other open flags on this matter"}</SectionLabel>
       {others.map((f) => (
         <Checkbox key={f.id} checked={also.includes(f.id)}
           onChange={(_e, d) => setAlso(d.checked ? [...also, f.id] : also.filter((x) => x !== f.id))}

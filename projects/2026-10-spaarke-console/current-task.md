@@ -1,8 +1,8 @@
 # Current Task State — Spaarke Console prototype (2026-10)
 
-> **Last Updated**: 2026-10-04 17:35 (by context-handoff, before a computer restart). v3 committed and pushed.
+> **Last Updated**: 2026-10-05 (v4 built after the owner's round-3 review — **not yet committed**).
 > **Recovery**: read **Quick Recovery**, then [`HANDOFF.md`](HANDOFF.md) (the UI contract), then
-> [`README.md`](README.md) (the design log: v3 section first, then v2, then findings 1–23).
+> [`README.md`](README.md) (the design log: v4 section first, then v3, v2, then findings 1–40).
 
 ---
 
@@ -11,13 +11,13 @@
 | Field | Value |
 |---|---|
 | **What** | Mode 1 UX prototype of the **Spaarke Console** (Assistant · Workspace · Context) for the ontology platform: worklist of rule-raised issues, the **decision wizard**, Decision Record |
-| **Phase** | Design iteration. **v3 (decision wizard)** is the candidate UI contract; **owner review of v3 pending** |
+| **Phase** | Design iteration. **v4** (v3's wizard + Do lane, record class, discard check, Email Review in the wizard pattern, Ontology admin, host → `WizardShell`) is the candidate contract; **owner review of v4 pending** |
 | **Work here** | **`c:\code_files\spaarke-prototype-wt-spaarke-console\projects\2026-10-spaarke-console`** — a git worktree |
-| **Branch** | `feature/2026-10-spaarke-console`, tracking `origin/feature/2026-10-spaarke-console` (github.com/spaarke-dev/spaarke-prototype). **v3 content `0cc1548`** (what HANDOFF pins), then this checkpoint commit. Earlier: v2.1 `b4af4e1`, checkpoints `50cfa7d`, `91cd3f5`. Working tree clean after push. No PR (not requested) |
+| **Branch** | `feature/2026-10-spaarke-console`, tracking `origin/feature/2026-10-spaarke-console` (github.com/spaarke-dev/spaarke-prototype). Pushed: v3 content `0cc1548`, checkpoint `80ae831`. **v4 is uncommitted in the working tree**; HANDOFF reads `pinned commit (set on commit)`. No PR (not requested) |
 | **Run** | `npm install` (done) → `npm run dev` → http://localhost:5176 (the dev server does **not** survive the restart — start it again) |
-| **Verify** | `npm run build` (clean) · `node scripts/walk-wizard.cjs` (14 steps, v3) · `node scripts/walk-v2.cjs` (14) · `node scripts/walk-filters.cjs` (7). Last run: all pass, **0 console errors** |
+| **Verify** | `npm run build` (clean) · `node scripts/walk-v4.cjs screenshots/v4` (17 steps) · `walk-wizard.cjs` (14, Decide lane) · `walk-v2.cjs` (13) · `walk-filters.cjs` (7). Last run 2026-10-05: all pass, **0 console errors** |
 | **Status** | In progress, no blockers |
-| **Next action** | Start `npm run dev`, then ask the owner for their review of v3 (walk them through README → *Five-minute walkthrough (v3)*). Open questions to raise: `WizardModal` vs `WizardShell` host (HANDOFF §4.1); explicit dismiss (Escape doesn't close); the stale `design.md` pointer and D-2 (finding 18) |
+| **Next action** | Owner review of v4 (README → *Five-minute walkthrough (v4)*). When they approve a commit: commit the content, then a second commit setting HANDOFF's pinned commit, then push — the ontology project is waiting on that pin. Decisions to raise: `WizardShell` (HANDOFF §4.1), admin in the Console vs MDA (finding 31), spec gaps (findings 27, 29, 30, 32, 33, 37, 39) |
 
 ### ⚠️ Things that will bite a fresh session
 
@@ -47,6 +47,28 @@
     force layout v2 with `addInitScript`.
 11. **Wizard content blocks must not shrink**: `contentArea` has `"& > *": { flexShrink: 0 }`. Without it, an
     `overflow: hidden` block (the Confirm summary) collapsed to an empty strip on a long step.
+12. **A confirmation dialog must be rendered INSIDE the wizard's `<WizardDialog>`**, never beside it. As a sibling,
+    Fluent left the wizard's surface `aria-hidden` after the alert closed (README finding 40) — visible but unreachable.
+13. **Fluent `Link` without `href` renders as a `<button>`** — scripts must use `getByRole("button")` for *Show all*,
+    *See it on the worklist*, rule names in Admin, etc.
+14. **`rankOpen(flags, matters, lane = "Decide")`** — v1/v2 code paths only know the Decide lane; anything counting
+    "open" must go through it or `laneOf()`, or the Do items leak into v2 (it happened in `ReviewView`).
+15. **Record ids shifted**: seed DR-0107 is the Do-lane routine completion, so the first record in a session is
+    **DR-0108** (`walk-wizard`, `walk-v2` updated).
+
+### Files added / modified in the v4 session (uncommitted)
+
+- **New**: `src/workspace/WorklistV3.tsx` (lanes) · `src/email/EmailReviewView.tsx`, `EmailWizard.tsx` · `src/admin/AdminView.tsx`,
+  `RulesAdmin.tsx`, `RuleWizard.tsx`, `catalog.ts` · `scripts/walk-v4.cjs` · `screenshots/v4/` (39)
+- **Model**: `types.ts` (lane, rule clauses, plan, record class, Denied, email + category types) · `mockData.ts` (Do rules + 8 Do
+  items, DR-0107, email rule, categories, 8 emails, D-11 suppression) · `derive.ts` (lane-aware rank, work type, record class,
+  due text, wording check) · `store.tsx` (Do actions, record-email, rule save/enable/retire, category save, audit)
+- **UI**: `DecisionWizard.tsx` (lanes, record class on Confirm, nested discard check) · `WizardFrame.tsx` (sizes, `DiscardDialog`,
+  `FormBody`) · `Kit.tsx` (`AggregateCard`, Done chip, due text) · `KitView.tsx` · `WorklistV2.tsx` (shared closed sections) ·
+  `WorkspacePane`, `ConsoleShell`, `TopBar` (Admin), `ContextPane`, `RecordAndPolicies` (record-class tabs, Manage in Admin),
+  `Gate.tsx`, `DecisionEntry.tsx`, `ReviewView.tsx` (Decide-only counts)
+- **Docs**: `HANDOFF.md` rewritten for v4 (§0 changes since v3, §4.1 host, §7 Email Review, §8 Admin) · `README.md` (v4 section,
+  findings 24–40, walkthrough) · this file
 
 ### Files modified in the v3 session (all committed in `0cc1548`)
 
@@ -60,9 +82,8 @@
 
 ### Critical context
 
-v3 answers the owner's review of v2.1 point by point (README v3 table). It is the candidate contract, **not signed off**.
-The decision to recommend `WizardModal` over the `WizardShell` the owner showed comes from ADR-050 and is the first
-thing to confirm with them.
+v4 answers the owner's round-3 review point by point (README v4 table). It is the candidate contract, **not signed off**.
+v3's `WizardModal` recommendation was **reversed** in v4: `WizardModal` has no production consumer (finding 24).
 
 ---
 
@@ -114,6 +135,10 @@ owner; don't edit `design.md` from here**:
 6. **Review of v2.1 (2026-10-02)** → **v3**: use the **wizard modal** with steps in a left pane; add **Next steps** for
    actions outside the decision path; plan logic feeds the shell; **inquiry and revise budget are separate skippable
    steps, not binary**; **decided items in the same wizard with a status bar**; **browse ‹ › in the header**.
+7. **Review of v3 (2026-10-05)** → **v4**: *why two modal templates?* (answered — `WizardShell`); **explicit close
+   confirmed** (*so the user doesn't inadvertently lose work*); the ontology project must use the latest prototype (owner
+   will tell it to check here before UI build); **tasks and To Dos in the worklist with similar decision capture**;
+   **Email Review** reviewed for consistency with the decision modal; **design the ontology admin**.
 
 ---
 
@@ -121,10 +146,12 @@ owner; don't edit `design.md` from here**:
 
 | Item | Notes |
 |---|---|
-| **Owner review of v3** | First thing to ask for |
+| **Owner review of v4** | First thing to ask for. Then commit + pin + push (the ontology project waits on the pin) |
 | `design.md` updates (ontology project) | Pointer path + version, D-2 for findings 18/21, criterion-7 wording — see *The ontology project*. Owner's call |
-| Host choice: `WizardModal` vs `WizardShell` | HANDOFF §4.1 recommends `WizardModal` (ADR-050). Confirm with the owner — their example (Create New Matter) is `WizardShell` |
-| **Do lane** (Daily Briefing tasks) | Now has a natural feed: v3's *Add To Do / Assign Work* follow-ons (finding 21). Tasks via Temporal rules (BR-2), own count cards, resolution on the task, no Decision Record (BR-1) |
+| Host: `WizardShell` (+ re-base on SprkModal) | HANDOFF §4.1 — confirm with the owner |
+| Admin in the Console, not the MDA | Finding 31 — revisits D-3. Owner decision |
+| Spec gaps for the ontology project | Findings 27 (reassign class), 29 (work type column), 30 (plan schema home), 32 (re-raise after a dismissal), 33 (To Do rule + no-matter To Dos), 37 (email Decision Record matter; Signal or not), 39 (filing trigger) |
+| Email Review suggestions (HANDOFF §7) | For email-communication-intelligence-r3, not R1. Owner to route |
 | Know-lane promotion demo | *New matter with no budget after 5 days* → a Decide item (BR-6) |
 | Delete the stale duplicate in the main checkout | Owner's OK, and only after `design.md`'s pointer is repointed |
 | Shareable review page (artifact) with screenshots | Offered earlier, not taken up |

@@ -1,16 +1,16 @@
-// Wizard chrome — a visual mirror of the shared library, so the decision surface reads as the production pattern:
+// Wizard chrome — a visual mirror of the shared library, so every wizard here reads as the production pattern:
 //
-//   SprkModal + WizardModal preset (ADR-050)   — named `wizard` size (62vw × min(74vh, 760px)), ‹ N of M › header nav,
-//                                                 maximize/restore + ×, explicit dismiss (Escape and backdrop don't close)
-//   WizardStepper (the Create New Matter look) — 200px "Steps" sidebar; Cancel left / Skip · Back · Next right
+//   WizardShell (Create New Matter, every shipped wizard) — named `wizard` size (62vw × min(74vh, 760px)), 200px "Steps"
+//                                                 sidebar, maximize/restore + ×, Cancel left / Skip · Back · Next right
+//   SprkModal (ADR-050)                         — ‹ N of M › header nav; explicit dismiss (Escape and backdrop don't close)
 //
-// Not in the library today, each listed in HANDOFF.md §4.1: WizardModal doesn't forward `nav`, has no "skipped" step
-// state, no Next-disabled or custom finish label, and no footer override for a read-only (decided) item.
+// Not in WizardShell today, each listed in HANDOFF.md §4.1: the `nav` group, a "skipped" step state, a status-bar slot with
+// a read-only footer for a decided item — and its envelope is its own Dialog rather than SprkModal's.
 //
 // Presentational only: the consumer decides the steps, their states and the footer. Not production code.
 import * as React from "react";
 import {
-  Button, Dialog, DialogBody, DialogSurface, Text, Tooltip, makeStyles, mergeClasses, shorthands, tokens,
+  Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Text, Tooltip, makeStyles, mergeClasses, shorthands, tokens,
 } from "@fluentui/react-components";
 import {
   CheckmarkCircleRegular, ChevronLeft20Regular, ChevronRight20Regular, ContractDownLeft20Regular, Dismiss20Regular,
@@ -19,10 +19,10 @@ import {
 
 export type StepState = "pending" | "active" | "done" | "skipped";
 export interface FrameStep { id: string; label: string; state: StepState }
-export interface BrowseNavProps { index: number; total: number; onNavigate: (dir: "prev" | "next") => void }
+export interface BrowseNavProps { index: number; total: number; noun?: string; onNavigate: (dir: "prev" | "next") => void }
 
-// SIZE_SPEC.wizard in SprkModal/sizes.ts
-const WIZARD_SIZE = { maxWidth: "62vw", height: "min(74vh, 760px)" };
+// SIZE_SPEC.wizard in SprkModal/sizes.ts; "form" ≈ FormModal's standard size, height from content.
+const SIZES = { wizard: { maxWidth: "62vw", height: "min(74vh, 760px)" }, wide: { maxWidth: "80vw", height: "min(82vh, 860px)" }, form: { maxWidth: "560px", height: "auto" } };
 
 const useStyles = makeStyles({
   // WizardShell
@@ -67,6 +67,10 @@ const useStyles = makeStyles({
   labelDone: { color: tokens.colorNeutralForeground2, lineHeight: "1.3" },
   labelBlock: { display: "flex", flexDirection: "column", minWidth: 0 },
   skippedNote: { color: tokens.colorNeutralForeground3, fontSize: tokens.fontSizeBase100, lineHeight: tokens.lineHeightBase100 },
+  // DiscardDialog (ConfirmModal look)
+  discardList: { ...shorthands.margin(tokens.spacingVerticalS, 0, 0), paddingLeft: tokens.spacingHorizontalL, display: "flex", flexDirection: "column", gap: "2px" },
+  discardSpacer: { flex: 1 },
+  formBody: { display: "flex", flexDirection: "column", gap: tokens.spacingVerticalM, ...shorthands.padding(tokens.spacingVerticalL, tokens.spacingHorizontalXL), overflowY: "auto" },
 });
 
 // ── Header ───────────────────────────────────────────────────────────────────────────
@@ -92,15 +96,17 @@ export const WizardDialog: React.FC<{
   title: string;
   nav?: BrowseNavProps;
   onClose: () => void;
+  /** wizard = the named `wizard` size; wide = Email Review's two-pane landscape; form = a FormModal-size single step. */
+  size?: keyof typeof SIZES;
   children: React.ReactNode;
-}> = ({ title, nav, onClose, children }) => {
+}> = ({ title, nav, onClose, size: kind = "wizard", children }) => {
   const s = useStyles();
   const [max, setMax] = React.useState(false);
-  const size = max ? { maxWidth: "100vw", height: "100vh" } : WIZARD_SIZE;
+  const size = max ? { maxWidth: "100vw", height: "100vh" } : SIZES[kind];
   return (
-    // Explicit dismiss, as WizardModal: only × and the footer close it — a stray Escape can't throw away a draft.
+    // Explicit dismiss (owner-confirmed, round 3): only × and the footer close it — a stray Escape can't throw away a draft.
     <Dialog open modalType="modal">
-      <DialogSurface className={s.surface} style={{ maxWidth: size.maxWidth, height: size.height, minHeight: size.height }} aria-label={title}>
+      <DialogSurface className={s.surface} style={{ maxWidth: size.maxWidth, height: size.height, minHeight: size.height === "auto" ? undefined : size.height }} aria-label={title}>
         <DialogBody className={s.body}>
           <div className={s.titleBar}>
             <div className={s.titleLeft}>
@@ -108,8 +114,8 @@ export const WizardDialog: React.FC<{
               <Text as="h1" title={title} className={s.titleText}>{title}</Text>
             </div>
             <div className={s.controls}>
-              <Button appearance="subtle" size="small" icon={max ? <ContractDownLeft20Regular /> : <ExpandUpRight20Regular />}
-                aria-label={max ? "Restore dialog size" : "Maximize dialog"} onClick={() => setMax(!max)} />
+              {kind !== "form" && <Button appearance="subtle" size="small" icon={max ? <ContractDownLeft20Regular /> : <ExpandUpRight20Regular />}
+                aria-label={max ? "Restore dialog size" : "Maximize dialog"} onClick={() => setMax(!max)} />}
               <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close" onClick={onClose} />
             </div>
           </div>
@@ -162,6 +168,40 @@ export const WizardMain: React.FC<{ steps: FrameStep[]; statusBar?: React.ReactN
         {children}
       </div>
     </div>
+  );
+};
+
+/** A single-step body (FormModal look): padded, scrolls. */
+export const FormBody: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const s = useStyles();
+  return <div className={s.formBody}>{children}</div>;
+};
+
+/**
+ * "Discard unrecorded work?" — the ConfirmModal shape (Cancel-left · destructive primary right). The seam production already
+ * has for this is BrowseModal.onBeforeNavigate / RecordNavigationModalShell's dirty-check (ADR-050).
+ */
+export const DiscardDialog: React.FC<{
+  title: string; body: string; items?: string[]; keepLabel: string; discardLabel: string; onKeep: () => void; onDiscard: () => void;
+}> = ({ title, body, items, keepLabel, discardLabel, onKeep, onDiscard }) => {
+  const s = useStyles();
+  return (
+    <Dialog open modalType="alert">
+      <DialogSurface aria-label={title}>
+        <DialogBody>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogContent>
+            <Text>{body}</Text>
+            {items && items.length > 0 && <ul className={s.discardList}>{items.map((t) => <li key={t}><Text size={200}>{t}</Text></li>)}</ul>}
+          </DialogContent>
+          <DialogActions fluid>
+            <Button appearance="secondary" onClick={onKeep}>{keepLabel}</Button>
+            <span className={s.discardSpacer} />
+            <Button appearance="primary" onClick={onDiscard}>{discardLabel}</Button>
+          </DialogActions>
+        </DialogBody>
+      </DialogSurface>
+    </Dialog>
   );
 };
 

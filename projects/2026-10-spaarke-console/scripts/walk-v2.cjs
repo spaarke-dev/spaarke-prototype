@@ -52,7 +52,7 @@ require("fs").mkdirSync(OUT, { recursive: true });
 
   await step("confirm → next", async () => {
     await page.getByRole("button", { name: "Send budget inquiry & record" }).click();
-    await page.getByText(/Recorded DR-0107/).waitFor();
+    await page.getByText(/Recorded DR-0108/).waitFor();
     await shot("v2-06-next-after-confirm");
   });
 
@@ -62,7 +62,7 @@ require("fs").mkdirSync(OUT, { recursive: true });
     await page.getByRole("button", { name: "Dismiss & record" }).scrollIntoViewIfNeeded();
     await shot("v2-07-dismiss");
     await page.getByRole("button", { name: "Dismiss & record" }).click();
-    await page.getByText(/Recorded DR-0108/).waitFor();
+    await page.getByText(/Recorded DR-0109/).waitFor();
   });
 
   await step("decide later", async () => {

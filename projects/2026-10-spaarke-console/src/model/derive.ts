@@ -1,17 +1,22 @@
 // Deterministic derivations. Membership and rank live here — never in the Assistant.
 import type {
-  ActionDef, DecisionSurface, Flag, GroupBy, Inquiry, Matter, ParamDef, Policy, Severity, Suppression,
+  ActionDef, DecisionSurface, Flag, GroupBy, InboundEmail, Inquiry, Lane, Matter, ParamDef, Policy, RecordClass, Severity, Suppression,
 } from "./types";
-import { fmtDate, money, parseMoney } from "./format";
-import { ACTIONS, NEXT_STEPS } from "./mockData";
+import { daysBetween, fmtDate, money, parseMoney } from "./format";
+import { ACTIONS, NEXT_STEPS, POLICIES } from "./mockData";
 
 const SEV_ORDER: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
 
-/** Rank: severity (high → low), then first raised (oldest first), then matter number. */
-export function rankOpen(flags: Flag[], matters: Matter[]): Flag[] {
+/** sprk_lane, from the rule that raised it. Decide always above Do (BR-5). */
+export function laneOf(f: Flag): Lane {
+  return POLICIES.find((p) => p.code === f.policyCode)?.lane ?? "Decide";
+}
+
+/** Rank: severity (high → low), then first raised (oldest first), then matter number. One lane at a time — v1/v2 only know Decide. */
+export function rankOpen(flags: Flag[], matters: Matter[], lane: Lane = "Decide"): Flag[] {
   const num = (id: string) => matters.find((m) => m.id === id)?.number ?? "";
   return flags
-    .filter((f) => f.status === "Open")
+    .filter((f) => f.status === "Open" && laneOf(f) === lane)
     .sort((a, b) =>
       SEV_ORDER[a.severity] - SEV_ORDER[b.severity] ||
       a.raisedAt.localeCompare(b.raisedAt) ||
@@ -96,6 +101,9 @@ export function fill(template: string, c: GateContext): string {
   const over = c.matter.invoiced !== null ? c.matter.invoiced - c.matter.budget : 0;
   const due = c.values.sla === "10 business days" ? "15 Oct" : "8 Oct";
   const map: Record<string, string> = {
+    subject: `“${c.flag.subject.label}”`,
+    assignee: (c.flag.assignee ?? "").split(" (")[0],
+    dueOn: c.flag.due ? fmtDate(c.flag.due) : "",
     firm: c.matter.firm,
     num: c.matter.number,
     budget: money(c.matter.budget),
@@ -136,6 +144,17 @@ export function defaultValues(action: ActionDef, flag: Flag, matter: Matter): Re
   if (action.id === "approve-variance" && matter.invoiced !== null) v.amount = String(Math.max(matter.invoiced - matter.budget, 0));
   if (action.id === "escalate") v.to = "J. Whitfield (relationship partner)";
   if (action.id === "extend-sla") v.until = "6 Oct (3 business days)";
+  if (action.id === "reschedule-item") v.until = "8 Oct";
+  if (action.id === "extend-response") v.until = "6 Oct";
+  if (action.id === "reassign-item") v.to = "J. Ortiz";
+  if (action.id === "chase-response") {
+    const who = (flag.assignee ?? "").split(" (")[0];
+    const outside = /LLP|Ross|Pryce|Calder/.test(flag.assignee ?? "");
+    const name = outside ? (flag.assignee ?? "").match(/\(([^)]+)\)/)?.[1] ?? who : who;
+    v.to = outside ? `${name} <${name.toLowerCase().replace(/[^a-z]+/g, ".").replace(/^\.|\.$/g, "")}@${matter.firm.split(" ")[0].toLowerCase()}.example>` : `${name} <${name.toLowerCase().replace(/[^a-z]+/g, ".").replace(/^\.|\.$/g, "")}@client.example>`;
+    v.subject = `${matter.number} · ${flag.subject.label} — response overdue`;
+    v.body = `Dear ${name},\n\nA response on “${flag.subject.label}” for ${matter.name} was due on ${flag.due ? fmtDate(flag.due) : "an earlier date"}. Could you send it, or let me know when to expect it, by 6 October?\n\nKind regards,\nMaria Reyes\nLegal Operations`;
+  }
   return v;
 }
 
@@ -154,10 +173,42 @@ export function paramsValid(params: ParamDef[], values: Record<string, string>):
   });
 }
 
-/** What has to be done: the work type of the rule's recommended (first) action. */
+/** What has to be done. A Do-lane rule declares it (overdue and due-soon share "Mark complete", so the action can't say);
+ *  a Decide-lane issue takes it from the rule's recommended (first) action. */
 export function workTypeOf(f: Flag): string | undefined {
-  return ACTIONS[f.actionIds[0]]?.workType;
+  return POLICIES.find((p) => p.code === f.policyCode)?.workType ?? ACTIONS[f.actionIds[0]]?.workType;
 }
+
+/** The dismiss action for an item's lane: Do-lane reasons are about the work, not the rule's judgement. */
+export function dismissIdOf(f: Flag): "dismiss" | "dismiss-work" {
+  return laneOf(f) === "Do" ? "dismiss-work" : "dismiss";
+}
+
+/** Due-date wording for a Do-lane item, measured against the clock. */
+export function dueText(f: Flag, clock: string): string | null {
+  if (!f.due) return null;
+  const days = daysBetween(f.due, clock.slice(0, 10));
+  if (days > 0) return `${days}d ${f.subject.kind === "Work assignment" ? "late" : "overdue"}`;
+  if (days === 0) return "due today";
+  return `due ${fmtDate(f.due)}`;
+}
+
+/**
+ * sprk_recordclass, derived from what the decision did (spec A-2) — never chosen by the user.
+ * Dismissal: nothing taken. Routine: only bare completions / reschedules / reassignments of one's own work.
+ * Judgement: anything else — a Decide-lane action, an outbound email, closing a record, or any Next step.
+ */
+export function recordClassOf(taken: string[], followOns: number): RecordClass {
+  if (!taken.length) return "Dismissal";
+  if (followOns > 0) return "Judgement";
+  return taken.every((a) => ACTIONS[a]?.recordClass === "Routine") ? "Routine" : "Judgement";
+}
+
+export const RECORD_CLASS_TEXT: Record<RecordClass, string> = {
+  Judgement: "Judgement — a choice the rule asked for. Counts in the Matter Report Card.",
+  Routine: "Routine — your own work, done. In the audit trail; filtered out of the Report Card.",
+  Dismissal: "Dismissal — no action, with a reason the rule can learn from.",
+};
 
 /** Overdue = the evidence shows a missed due date (e.g. a lapsed SLA). Read from data, not from the rule type. */
 export function isOverdue(f: Flag): boolean {
@@ -185,7 +236,7 @@ export interface DecisionPlan {
 
 export function decisionPlan(f: Flag): DecisionPlan {
   return {
-    actions: f.actionIds.filter((a) => a !== "dismiss"),
+    actions: f.actionIds.filter((a) => a !== "dismiss" && a !== "dismiss-work"),
     nextSteps: NEXT_STEPS[workTypeOf(f) ?? ""] ?? NEXT_STEPS.ask,
   };
 }
@@ -221,6 +272,12 @@ export function stepSummary(actionId: string, values: Record<string, string>, c:
     case "escalate": return `To ${short(values.to)} · the reply clock keeps running`;
     case "extend-sla": return `New reply date ${short(values.until)}`;
     case "close-inquiry": return `Outcome: ${values.outcome}`;
+    case "complete-item": return `Completed${values.note ? ` — “${values.note}”` : ""}`;
+    case "reschedule-item": return `Due ${values.until ?? "—"}${c.flag.due ? ` (was ${fmtDate(c.flag.due)})` : ""}`;
+    case "reassign-item": return `To ${values.to ?? "—"}`;
+    case "chase-response": return `Emails ${person(values.to) || "the assignee"} — “${values.subject ?? ""}”`;
+    case "extend-response": return `Response due ${values.until ?? "—"}${c.flag.due ? ` (was ${fmtDate(c.flag.due)})` : ""}`;
+    case "record-response": return `Closed — ${values.outcome ?? ""}`;
     default: return "";
   }
 }
@@ -235,6 +292,12 @@ function takenPhrase(taken: { actionId: string; values: Record<string, string> }
       case "escalate": return `escalated ${c.inquiry?.id} to ${short(values.to)}`;
       case "extend-sla": return `moved the reply date on ${c.inquiry?.id} to ${short(values.until)}`;
       case "close-inquiry": return `closed ${c.inquiry?.id} (${(values.outcome ?? "").toLowerCase()})`;
+      case "complete-item": return `marked “${c.flag.subject.label}” complete`;
+      case "reschedule-item": return `moved “${c.flag.subject.label}” to ${values.until}`;
+      case "reassign-item": return `reassigned “${c.flag.subject.label}” to ${values.to}`;
+      case "chase-response": return `sent ${(c.flag.assignee ?? "").split(" (")[0]} a reminder`;
+      case "extend-response": return `moved the response date on “${c.flag.subject.label}” to ${values.until}`;
+      case "record-response": return `closed “${c.flag.subject.label}” (${(values.outcome ?? "").toLowerCase()})`;
       default: return "";
     }
   }).filter(Boolean);
@@ -247,10 +310,12 @@ export function followOnDefaults(id: string, c: GateContext, policy: Policy, tak
   const contact = CONTACTS[c.matter.id];
   const attorney = c.matter.attributes.find((a) => a.label === "Responsible attorney")?.value ?? "J. Whitfield";
   const firm = c.matter.firm.replace(/ LLP$/, "");
+  const item = c.flag.due ? c.flag.subject.label : null; // Do-lane: write the follow-on about the task, not the rule
   switch (id) {
     case "add-todo":
       return {
-        title: taken.some((t) => t.actionId === "send-budget-inquiry") ? `Check ${firm}'s revised estimate is in`
+        title: item ? `Follow up: ${item}`
+          : taken.some((t) => t.actionId === "send-budget-inquiry") ? `Check ${firm}'s revised estimate is in`
           : c.inquiry ? `Follow up with ${contact?.name ?? firm} on ${c.inquiry.id}` : `Follow up: ${policy.shortName.toLowerCase()} on ${c.matter.name}`,
         assignee: "Maria Reyes (me)", due: "8 Oct",
       };
@@ -262,11 +327,11 @@ export function followOnDefaults(id: string, c: GateContext, policy: Policy, tak
       };
     case "create-event":
       return {
-        title: c.inquiry ? `Call with ${firm} about ${c.inquiry.id}` : `Budget check-in — ${c.matter.name}`,
+        title: item ? `Check-in — ${item}` : c.inquiry ? `Call with ${firm} about ${c.inquiry.id}` : `Budget check-in — ${c.matter.name}`,
         date: "8 Oct, 10:00", attendees: [attorney, contact?.name].filter(Boolean).join(", "),
       };
     case "assign-work":
-      return { assignee: "J. Ortiz", description: `Reconcile the ${c.matter.name} budget with today's decision and the latest invoices.` };
+      return { assignee: "J. Ortiz", description: item ? `Pick up the remaining work on “${item}” for ${c.matter.name}.` : `Reconcile the ${c.matter.name} budget with today's decision and the latest invoices.` };
     default:
       return {};
   }
@@ -276,7 +341,8 @@ export function followOnDefaults(id: string, c: GateContext, policy: Policy, tak
 export function followOnSummary(id: string, v: Record<string, string>): string {
   switch (id) {
     case "add-todo": return `“${v.title}” · ${short(v.assignee).replace(" (me)", "")} · due ${v.due}`;
-    case "send-email": return `To ${person(v.to)} — “${v.subject}”`;
+    case "send-email":
+    case "reply": return `To ${person(v.to)} — “${v.subject}”`;
     case "create-event": return `“${v.title}” · ${v.date}`;
     case "assign-work": return `${v.assignee} — ${(v.description ?? "").slice(0, 70)}${(v.description ?? "").length > 70 ? "…" : ""}`;
     default: return "";
@@ -290,4 +356,25 @@ export function followOnSummary(id: string, v: Record<string, string>): string {
 export function unmappedClaims(f: Flag): string[] {
   const connective = /^[\s,.;:·]*(and|but)?[\s,.;:·]*$/i;
   return f.sentence.filter((seg) => !seg.clause && !connective.test(seg.text)).map((seg) => seg.text.trim());
+}
+
+// ── Email Review ─────────────────────────────────────────────────────────────────────
+
+/** What has to be done with an email: confirm a strong match, choose between close ones, or find the record. */
+export function emailWorkOf(e: InboundEmail): "confirm" | "choose" | "find" {
+  const records = e.candidates.filter((c) => c.kind !== "Contact").sort((a, b) => b.confidence - a.confidence);
+  if (records.length > 1 && records[1].confidence >= 0.75) return "choose";
+  if (records[0] && records[0].confidence >= 0.85) return "confirm";
+  return "find";
+}
+
+/** Fields a rule's wording may mention: what its clauses read, plus the subject's own identity (§0.3, made mechanical). */
+export function readableTokens(clauses: { reads: string[] }[]): string[] {
+  return [...new Set(["matter.name", "matter.number", ...clauses.flatMap((c) => c.reads)])];
+}
+
+/** Tokens in a template that the condition never reads — each one a claim the rule can't back. */
+export function unreadTokens(template: string, clauses: { reads: string[] }[]): string[] {
+  const ok = readableTokens(clauses).concat(["rule.threshold"]);
+  return [...template.matchAll(/\{([a-z]+\.[a-z]+)\}/gi)].map((m) => m[1]).filter((t) => !ok.includes(t));
 }

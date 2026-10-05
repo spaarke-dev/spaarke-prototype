@@ -9,6 +9,8 @@ import { DecisionDialog, DecisionPanel, StagedReview } from "../decision/contain
 import { TopBar } from "./TopBar";
 import { KitView } from "../kit/KitView";
 import { DecisionWizard } from "../wizard/DecisionWizard";
+import { EmailWizard } from "../email/EmailWizard";
+import { AdminView } from "../admin/AdminView";
 
 const useStyles = makeStyles({
   app: { height: "100vh", display: "flex", flexDirection: "column", backgroundColor: tokens.colorNeutralBackground3, color: tokens.colorNeutralForeground1 },
@@ -30,7 +32,7 @@ export const ConsoleShell: React.FC<{ dark: boolean; setDark: (v: boolean) => vo
   return (
     <div className={s.app}>
       <TopBar dark={dark} setDark={setDark} />
-      {state.kitOpen ? <main className={s.kit}><KitView /></main> : (
+      {state.kitOpen ? <main className={s.kit}><KitView /></main> : state.adminOpen && state.layout === "v3" ? <main className={s.kit}><AdminView /></main> : (
       <main className={s.panes} style={{ gridTemplateColumns: `${left} minmax(520px, 1fr) ${right}` }}>
         <div className={s.pane}>
           {state.assistantCollapsed ? (
@@ -57,6 +59,7 @@ export const ConsoleShell: React.FC<{ dark: boolean; setDark: (v: boolean) => vo
       <DecisionDialog />
       <StagedReview />
       <DecisionWizard />
+      <EmailWizard />
     </div>
   );
 };

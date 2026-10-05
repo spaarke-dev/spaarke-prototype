@@ -4,11 +4,11 @@ import {
   makeStyles, shorthands, tokens,
 } from "@fluentui/react-components";
 import { LockClosedRegular, OpenRegular } from "@fluentui/react-icons";
-import type { DecisionKind } from "../model/types";
-import { actionRate } from "../model/derive";
+import type { Lane, RecordClass } from "../model/types";
+import { RECORD_CLASS_TEXT, actionRate } from "../model/derive";
 import { fmtDate } from "../model/format";
 import { sourceById, useConsole } from "../model/store";
-import { RecordRow } from "../kit/Kit";
+import { ObjectLink, RecordRow } from "../kit/Kit";
 
 const useStyles = makeStyles({
   inner: { display: "flex", flexDirection: "column", gap: tokens.spacingVerticalM, ...shorthands.padding(tokens.spacingVerticalL, tokens.spacingHorizontalXL) },
@@ -28,13 +28,15 @@ const useStyles = makeStyles({
 export const DecisionRecordView: React.FC = () => {
   const s = useStyles();
   const { state, dispatch } = useConsole();
-  const [filter, setFilter] = React.useState<"All" | DecisionKind>("All");
-  const count = (k: DecisionKind) => state.decisions.filter((d) => d.kind === k).length;
-  const list = state.decisions.filter((d) => filter === "All" || d.kind === filter);
+  // Filtered on read by record class (FR-19): the Report Card reads Judgements; the audit trail reads everything.
+  const [filter, setFilter] = React.useState<"All" | RecordClass>("All");
+  const count = (k: RecordClass) => state.decisions.filter((d) => d.recordClass === k).length;
+  const list = state.decisions.filter((d) => filter === "All" || d.recordClass === filter);
   // v3: a decided issue opens in the decision wizard, read-only; ‹ › browse the issues behind this list.
   const known = (ids: string[]) => ids.find((id) => state.flags.some((f) => f.id === id));
   const browse = [...new Set(list.map((d) => known(d.flagIds)).filter((x): x is string => !!x))];
-  const openFor = (ids: string[]) => {
+  const openFor = (ids: string[], emailId?: string) => {
+    if (state.layout === "v3" && emailId) return () => dispatch({ type: "email-open", emailId, ids: [emailId] });
     const flagId = known(ids);
     return state.layout === "v3" && flagId ? () => dispatch({ type: "review-open", flagId, ids: browse }) : undefined;
   };
@@ -45,40 +47,49 @@ export const DecisionRecordView: React.FC = () => {
         <div className={s.note}>
           <LockClosedRegular aria-hidden />
           <Caption1>
-            Append-only. Every gate decision writes exactly one entry — authorized, dismissed or rejected. Nothing here can be edited
-            or deleted; a correction is a new entry. A flag that cleared on its own was not a decision and has no entry.
+            Append-only. Every human resolution writes exactly one entry — a judgement, your own work done, or a dismissal. Nothing here
+            can be edited or deleted; a correction is a new entry. An item that cleared on its own was not a decision and has no entry.
           </Caption1>
         </div>
       </div>
       <TabList size="small" selectedValue={filter} onTabSelect={(_e, d) => setFilter(d.value as typeof filter)} aria-label="Filter decisions">
         <Tab value="All">All ({state.decisions.length})</Tab>
-        <Tab value="Authorized">Authorized ({count("Authorized")})</Tab>
-        <Tab value="Dismissed">Dismissed ({count("Dismissed")})</Tab>
-        <Tab value="Rejected">Rejected ({count("Rejected")})</Tab>
+        <Tab value="Judgement">Judgements ({count("Judgement")})</Tab>
+        <Tab value="Routine">Routine ({count("Routine")})</Tab>
+        <Tab value="Dismissal">Dismissals ({count("Dismissal")})</Tab>
       </TabList>
+      {filter !== "All" && <Caption1 className={s.muted}>{RECORD_CLASS_TEXT[filter]}</Caption1>}
       <div className={s.list}>
-        {list.map((d) => <RecordRow key={d.id} record={d} showMatter onOpen={openFor(d.flagIds)} />)}
+        {list.map((d) => <RecordRow key={d.id} record={d} showMatter onOpen={openFor(d.flagIds, d.emailId)} />)}
       </div>
     </div>
   );
 };
 
 const STATUS_COLOR = { "In force": "success", Dormant: "warning", Retired: "informative" } as const;
+const LANE_TEXT: Record<Lane, string> = { Decide: "Decide — judgements a rule asks for", Do: "Do — work that has slipped" };
 
 export const PoliciesView: React.FC = () => {
   const s = useStyles();
-  const { state } = useConsole();
+  const { state, dispatch } = useConsole();
+  const v3 = state.layout === "v3";
+  const manage = (code: string) => dispatch({ type: "set", patch: { adminOpen: true, adminSection: "rules", adminRule: code } });
+  const lanes: Lane[] = v3 ? ["Decide", "Do"] : ["Decide"];
   return (
     <div className={s.inner}>
       <div className={s.head}>
         <Title3 as="h2">Rules</Title3>
         <Caption1 className={s.muted}>
-          Read-only here. Authoring, versioning and approval live in Spaarke Matter Management, where Dataverse provides the
-          form, version list, row security and audit.
+          {v3 ? "Read-only here. Rules are written, tested, versioned and enabled in Admin (Ontology Administrator role) — every change audited."
+            : `Read-only here. Authoring, versioning and approval live in Spaarke Matter Management, where Dataverse provides the
+          form, version list, row security and audit.`}
         </Caption1>
       </div>
+      {lanes.map((lane) => (
+      <React.Fragment key={lane}>
+      {v3 && <Text weight="semibold">{LANE_TEXT[lane]}</Text>}
       <div className={s.grid}>
-        {state.policies.map((p) => {
+        {state.policies.filter((p) => p.lane === lane && !p.surface).map((p) => {
           const r = actionRate(p);
           const current = p.versions[p.versions.length - 1];
           return (
@@ -126,13 +137,17 @@ export const PoliciesView: React.FC = () => {
                   ))}
                 </ul>
               </div>
-              <Tooltip content="Policy authoring is a model-driven form — not part of the Console" relationship="description">
-                <Link disabled inline={false}>Edit in Matter Management <OpenRegular /></Link>
-              </Tooltip>
+              {v3 ? <ObjectLink onClick={() => manage(p.code)}>Manage in Admin</ObjectLink> : (
+                <Tooltip content="Policy authoring is a model-driven form — not part of the Console" relationship="description">
+                  <Link disabled inline={false}>Edit in Matter Management <OpenRegular /></Link>
+                </Tooltip>
+              )}
             </section>
           );
         })}
       </div>
+      </React.Fragment>
+      ))}
     </div>
   );
 };

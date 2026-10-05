@@ -81,14 +81,14 @@ require("fs").mkdirSync(OUT, { recursive: true });
     await dlg().getByRole("list", { name: "What recording does" }).waitFor();
     await shot("v3-08-confirm");
     await dlg().getByRole("button", { name: "Preview the Decision Record entry" }).click();
-    await dlg().getByLabel("Decision DR-0107").scrollIntoViewIfNeeded();
+    await dlg().getByLabel("Decision DR-0108").scrollIntoViewIfNeeded();
     await shot("v3-09-confirm-preview");
   });
 
   await step("record → same wizard, decided, with a status bar", async () => {
     await dlg().getByRole("button", { name: "Record decision" }).click();
     await dlg().getByText("Recorded", { exact: true }).waitFor();
-    await dlg().getByText(/Send budget inquiry · DR-0107/).waitFor();
+    await dlg().getByText(/Send budget inquiry · DR-0108/).waitFor();
     await heading("Decision record");
     const focused = await page.evaluate(() => document.activeElement?.textContent ?? "");
     if (!focused.startsWith("Recorded")) throw new Error("focus is not on the status bar: " + focused.slice(0, 60));
@@ -111,7 +111,7 @@ require("fs").mkdirSync(OUT, { recursive: true });
     await next(); // Next steps, none chosen
     await heading("Confirm");
     await dlg().getByRole("button", { name: "Record decision" }).click();
-    await dlg().getByText(/Approve variance · DR-0108/).waitFor();
+    await dlg().getByText(/Approve variance · DR-0109/).waitFor();
   });
 
   await step("drafts survive browsing away and back", async () => {
@@ -159,7 +159,7 @@ require("fs").mkdirSync(OUT, { recursive: true });
     await page.getByRole("button", { name: /Review: Email classified as scope \/ budget change, 24 Sep/ }).click();
     await dlg().getByText("Decided", { exact: true }).waitFor();
     await shot("v3-16-closed-earlier-acted");
-    await dlg().getByRole("button", { name: "Next issue" }).click();
+    await dlg().getByRole("button", { name: "Previous issue" }).click(); // closed lists now hold both lanes; Orion's cleared issue sits before Bayfield
     await dlg().getByText("Cleared on its own").waitFor();
     await shot("v3-17-cleared-on-its-own");
     await closeX();

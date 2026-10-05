@@ -1,7 +1,8 @@
 // The Console component kit — a CLOSED set. One shape per verb, used the same way everywhere:
 //
-//   Decide    → DecisionWizard (src/wizard) — the shared wizard modal: one step per rule action (Skip what you don't
-//               need), Next steps for anything else, one Record on Confirm. Never a bare action button in a list.
+//   Decide    → DecisionWizard (src/wizard) — the shared wizard (WizardShell): one step per rule action (Skip what you don't
+//               need), Next steps for anything else, one Record on Confirm. Both lanes; Email Review and rule writing use
+//               the same shell. Never a bare action button in a list.
 //               (v2 layout only: OutcomeGroup + DecisionBar, below.)
 //   Open      → ObjectLink — a text link with ›. Never a button.
 //   Disclose  → Disclosure — chevron + label. The only way detail is revealed.
@@ -9,7 +10,8 @@
 //   State     → StatusChip — one chip shape for every lifecycle and decision state; colour = state.
 //               StatusBar (src/wizard) — how a decided item closed, at the top of the wizard.
 //   Evidence  → EvidenceLine — tier mark + label + text; source and detail on a second, quieter line.
-//   Filter    → CountFilters — count cards above a list. Counts always describe the FULL list.
+//   Filter    → CountFilters — count cards above a list. Counts always describe the FULL list. One row per lane.
+//   Point     → AggregateCard — a count of work that lives on another surface, and a link there. Not a work item.
 //
 // A new screen composes these. A new component is a kit change, reviewed like one.
 import * as React from "react";
@@ -24,7 +26,7 @@ import {
 } from "@fluentui/react-icons";
 import type { DecisionKind, DecisionRecord, Evidence, Flag, FlagStatus, Matter, Severity } from "../model/types";
 import { daysBetween, fmtDate, fmtTime, relative } from "../model/format";
-import { policyOf } from "../model/derive";
+import { dueText, policyOf } from "../model/derive";
 import { sourceById, useConsole } from "../model/store";
 import { DecisionEntry } from "../ui/DecisionEntry";
 
@@ -107,6 +109,10 @@ const useStyles = makeStyles({
   fbar: { width: "100%" },
   urgent: { color: tokens.colorStatusDangerForeground1, fontWeight: tokens.fontWeightSemibold },
   cardNote: { ...shorthands.padding(tokens.spacingVerticalXXS, tokens.spacingHorizontalM, tokens.spacingVerticalXS), color: tokens.colorNeutralForeground3 },
+  // AggregateCard
+  aggregate: { ...shorthands.padding(tokens.spacingVerticalS, tokens.spacingHorizontalM) },
+  aggIcon: { color: tokens.colorBrandForeground1, fontSize: "20px", display: "flex", flexShrink: 0 },
+  aggText: { display: "flex", flexDirection: "column", minWidth: 0 },
   // RecordRow
   rec: { display: "flex", flexDirection: "column", ...shorthands.border("1px", "solid", tokens.colorNeutralStroke2), borderRadius: tokens.borderRadiusMedium,
     backgroundColor: tokens.colorNeutralBackground1, ...shorthands.padding(tokens.spacingVerticalXS, tokens.spacingHorizontalM) },
@@ -117,7 +123,8 @@ const useStyles = makeStyles({
 
 // ── State ────────────────────────────────────────────────────────────────────────────
 
-type ChipState = FlagStatus | DecisionKind;
+/** "Done" = an Authorized record whose class is Routine: your own work, finished (sprk_decisionoutcome reads wrong for it — finding 28). */
+type ChipState = FlagStatus | DecisionKind | "Done";
 const CHIP: Record<ChipState, { label: string; color: "brand" | "success" | "warning" | "informative" | "important" | "danger"; appearance: "tint" | "outline"; icon: React.ReactElement; tip: string }> = {
   Open: { label: "To decide", color: "brand", appearance: "outline", icon: <CircleSmallFilled />, tip: "Waiting for a decision." },
   Acted: { label: "Acted", color: "success", appearance: "tint", icon: <CheckmarkCircleFilled />, tip: "A person decided, through the gate." },
@@ -126,7 +133,8 @@ const CHIP: Record<ChipState, { label: string; color: "brand" | "success" | "war
   Superseded: { label: "Superseded", color: "important", appearance: "outline", icon: <ArrowForwardRegular />, tip: "Replaced by a newer flag on the same subject." },
   PolicyRetired: { label: "Rule retired", color: "important", appearance: "outline", icon: <ArchiveRegular />, tip: "The rule was retired; nothing was decided." },
   Authorized: { label: "Authorized", color: "success", appearance: "tint", icon: <CheckmarkCircleFilled />, tip: "Approved at the gate; the action ran." },
-  Rejected: { label: "Rejected", color: "danger", appearance: "outline", icon: <DismissCircleRegular />, tip: "Proposal declined at the gate; nothing ran; the flag stayed open." },
+  Denied: { label: "Denied", color: "danger", appearance: "outline", icon: <DismissCircleRegular />, tip: "Proposal declined at the gate; nothing ran; the flag stayed open." },
+  Done: { label: "Done", color: "success", appearance: "outline", icon: <CheckmarkCircleFilled />, tip: "Your own work, finished — a Routine record. In the audit trail; filtered out of the Report Card." },
 };
 
 /** One chip shape for every lifecycle and decision state. Colour is the only variable. */
@@ -320,6 +328,7 @@ export const IssueLine: React.FC<{ flag: Flag; onOpen?: () => void; trailing?: R
   const obs = flag.evidence.find((e) => e.tier === "Observation" && e.tests); // context-only interpretations don't mark the row
   const gap = flag.evidence.some((e) => e.tier === "Gap");
   const open = flag.status === "Open";
+  const due = dueText(flag, state.clock); // Do lane: the due date is what matters, not the item's age
   const headline = flag.headline.map((h) => h.text).join("");
   const inner = (
     <>
@@ -331,7 +340,9 @@ export const IssueLine: React.FC<{ flag: Flag; onOpen?: () => void; trailing?: R
       </span>
       <Caption1 className={s.issueRule}>{policy.shortName}</Caption1>
       <span className={s.trailing}>
-        {trailing ?? (open ? <Caption1>{daysBetween(flag.raisedAt, state.clock)}d</Caption1> : <StatusChip state={flag.status} />)}
+        {trailing ?? (open
+          ? <Caption1 className={due && /overdue|late/.test(due) ? s.urgent : undefined}>{due ?? `${daysBetween(flag.raisedAt, state.clock)}d`}</Caption1>
+          : <StatusChip state={flag.status} />)}
         {onOpen && <ChevronRightRegular aria-hidden />}
       </span>
     </>
@@ -361,6 +372,32 @@ export const MatterCard: React.FC<{ matter: Matter; flags: Flag[]; onOpen?: (fla
         {flags.map((f) => <IssueLine key={f.id} flag={f} onOpen={onOpen ? () => onOpen(f.id) : undefined} trailing={trailingFor?.(f)} />)}
         {note && <Caption1 className={s.cardNote}>{note}</Caption1>}
       </div>
+    </div>
+  );
+};
+
+/**
+ * A count of work that lives on another surface (Email Review), as one row in the worklist: one place to start the day,
+ * the bulk work where bulk work belongs (spec FR-29). It is not a Signal and not in the lane counts (A-5).
+ */
+export const AggregateCard: React.FC<{ icon: React.ReactElement; title: string; detail: string; linkLabel: string; onOpen: () => void }> = ({
+  icon, title, detail, linkLabel, onOpen,
+}) => {
+  const s = useStyles();
+  return (
+    <div className={s.card} role="group" aria-label={title}>
+      <SeverityEdge severity={null} />
+      <button type="button" className={mergeClasses(s.issue, s.issueBtn, s.aggregate)} onClick={onOpen} aria-label={`${title} — ${linkLabel}`}>
+        <span className={s.issueMain}>
+          <span className={s.aggIcon} aria-hidden>{icon}</span>
+          <span className={s.aggText}>
+            <Text weight="semibold">{title}</Text>
+            <Caption1 className={s.muted}>{detail}</Caption1>
+          </span>
+        </span>
+        <Caption1 className={s.issueRule}>{linkLabel}</Caption1>
+        <span className={s.trailing}><ChevronRightRegular aria-hidden /></span>
+      </button>
     </div>
   );
 };
@@ -416,14 +453,14 @@ export const CountFilters: React.FC<{ label: string; items: CountFilterDef[]; va
 export const RecordRow: React.FC<{ record: DecisionRecord; showMatter?: boolean; onOpen?: () => void }> = ({ record: r, showMatter, onOpen }) => {
   const s = useStyles();
   const { state } = useConsole();
-  const m = state.matters.find((x) => x.id === r.matterId)!;
+  const m = state.matters.find((x) => x.id === r.matterId);
   return (
     <div className={mergeClasses(s.rec, state.highlight === r.id && s.recHl)}>
       <div className={s.recHead}>
-        <StatusChip state={r.kind} />
+        <StatusChip state={r.recordClass === "Routine" ? "Done" : r.kind} />
         <Caption1><strong>{r.id}</strong></Caption1>
         <Caption1 className={s.muted}>{fmtDate(r.at)} {fmtTime(r.at)}</Caption1>
-        <Text size={200} className={s.recText}>{showMatter ? `${m.name} — ` : ""}{r.proposed} → {r.outcome}</Text>
+        <Text size={200} className={s.recText}>{showMatter ? `${m?.name ?? "No matter"} — ` : ""}{r.proposed} → {r.outcome}</Text>
         {onOpen && <Caption1><ObjectLink onClick={onOpen}>Open</ObjectLink></Caption1>}
       </div>
       <Disclosure label="Full entry" defaultOpen={state.highlight === r.id}>

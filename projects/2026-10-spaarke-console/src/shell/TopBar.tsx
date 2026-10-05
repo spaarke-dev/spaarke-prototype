@@ -6,7 +6,7 @@ import {
 } from "@fluentui/react-components";
 import {
   ArrowRepeatAllRegular, ArrowSyncCircleRegular, BeakerRegular, CheckmarkCircleRegular, DatabaseRegular, DatabaseWarningRegular,
-  MailInboxRegular, PlugDisconnectedRegular, SearchRegular, ShapesRegular, ShieldCheckmarkRegular, WarningRegular, WeatherMoonRegular, WeatherSunnyRegular,
+  MailInboxRegular, PlugDisconnectedRegular, SearchRegular, SettingsRegular, ShapesRegular, ShieldCheckmarkRegular, WarningRegular, WeatherMoonRegular, WeatherSunnyRegular,
 } from "@fluentui/react-icons";
 import type { DecisionSurface } from "../model/types";
 import { ME, SOURCES } from "../model/mockData";
@@ -98,6 +98,12 @@ export const TopBar: React.FC<{ dark: boolean; setDark: (v: boolean) => void }> 
       </div>
       <div className={s.right}>
         <Sources />
+        {state.layout === "v3" && (
+          <Button appearance={state.adminOpen ? "primary" : "subtle"} icon={<SettingsRegular />} aria-pressed={state.adminOpen}
+            onClick={() => dispatch({ type: "set", patch: { adminOpen: !state.adminOpen, kitOpen: false } })}>
+            Admin
+          </Button>
+        )}
         {state.layout === "v1" && <Menu checkedValues={{ surface: [state.surface] }}
           onCheckedValueChange={(_e, d) => dispatch({ type: "set", patch: { surface: d.checkedItems[0] as DecisionSurface } })}>
           <MenuTrigger disableButtonEnhancement>
@@ -123,11 +129,11 @@ export const TopBar: React.FC<{ dark: boolean; setDark: (v: boolean) => void }> 
             <MenuList>
               <MenuGroup>
                 <MenuGroupHeader>Layout</MenuGroupHeader>
-                <MenuItemRadio name="layout" value="v3" secondaryContent="decision wizard, Next steps, browse">v3 — wizard</MenuItemRadio>
+                <MenuItemRadio name="layout" value="v3" secondaryContent="wizard · Do lane · Email Review · Admin">v4 — wizard, lanes, admin</MenuItemRadio>
                 <MenuItemRadio name="layout" value="v2" secondaryContent="review in the Workspace pane">v2 — in-pane review</MenuItemRadio>
                 <MenuItemRadio name="layout" value="v1" secondaryContent="first draft, five decision hosts">v1 — detailed</MenuItemRadio>
               </MenuGroup>
-              <MenuItem icon={<ShapesRegular />} onClick={() => dispatch({ type: "set", patch: { kitOpen: !state.kitOpen } })}>
+              <MenuItem icon={<ShapesRegular />} onClick={() => dispatch({ type: "set", patch: { kitOpen: !state.kitOpen, adminOpen: false } })}>
                 {state.kitOpen ? "Close component kit" : "Component kit"}
               </MenuItem>
               <MenuDivider />

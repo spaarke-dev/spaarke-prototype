@@ -3,6 +3,8 @@
 //   Steps     What was found → one step per rule action (Skip what you don't need) → Next steps → [follow-ons] → Confirm
 //   Header    ‹ N of M › browses the list it was opened from; decided items stay in it
 //   Decided   the same wizard, read-only, with a status bar saying how the issue closed
+//   Closing   explicit only (× or Cancel — owner, round 3). With unrecorded choices on any item, it asks before discarding.
+//   Lanes     Decide-lane issues and Do-lane items (tasks, To Dos, work assignments) use this same wizard; only the plan differs.
 //
 // The steps come from data (decisionPlan): the rule's action catalog, which actions can't coexist, and the Next-steps
 // cards for the issue's work type. Nothing in this file switches on a rule or a signal shape.
@@ -17,8 +19,8 @@ import type { DecisionRecord, DecisionStep, Evidence, Flag } from "../model/type
 import { ACTIONS, FOLLOW_ONS, ME } from "../model/mockData";
 import { daysBetween, fmtDate, fmtTime } from "../model/format";
 import {
-  decisionPlan, defaultValues, excludes, factSnapshot, fill, followOnDefaults, followOnSummary, isValid, liveActions, paramsValid,
-  plainSentence, policyOf, stepSummary, strongestGate,
+  RECORD_CLASS_TEXT, decisionPlan, defaultValues, dismissIdOf, excludes, factSnapshot, fill, followOnDefaults, followOnSummary, isValid,
+  laneOf, liveActions, paramsValid, plainSentence, policyOf, recordClassOf, stepSummary, strongestGate,
 } from "../model/derive";
 import { matterById, nextDecisionId, nextInquiryId, useConsole } from "../model/store";
 import { AlsoResolves, Effects, Fields, useGate } from "../decision/Gate";
@@ -28,7 +30,7 @@ import { DecisionEntry } from "../ui/DecisionEntry";
 import { SectionLabel, SeverityIcon } from "../ui/bits";
 import { Disclosure, EvidenceLine, ObjectLink, StatusChip } from "../kit/Kit";
 import { FollowOnGrid } from "./FollowOnGrid";
-import { WizardDialog, WizardFooter, WizardMain, type FrameStep } from "./WizardFrame";
+import { DiscardDialog, WizardDialog, WizardFooter, WizardMain, type FrameStep } from "./WizardFrame";
 
 const FOLLOW_ON_ICON: Record<string, React.ReactElement> = {
   "add-todo": <TaskListAddRegular />, "send-email": <MailRegular />, "create-event": <CalendarAddRegular />, "assign-work": <PersonArrowRightRegular />,
@@ -46,7 +48,13 @@ interface Draft {
   followOns: string[];
   dismiss: Record<string, string>;
   also: string[];
+  /** Something was chosen or entered — closing would lose it. */
+  touched?: boolean;
 }
+
+/** Every close (×, Cancel, Close, Done) goes through the host, which checks for unrecorded choices first. */
+const CloseCtx = React.createContext<() => void>(() => undefined);
+const noun = (f: Flag) => (laneOf(f) === "Do" ? "item" : "issue");
 
 const foKey = (id: string) => `fo:${id}`;
 const when = (iso?: string) => (iso ? `${fmtDate(iso)} ${fmtTime(iso)}` : "");
@@ -129,22 +137,42 @@ const StepSummary: React.FC<{ rows: { key: string; label: string; done: boolean;
 export const DecisionWizard: React.FC = () => {
   const { state, dispatch } = useConsole();
   const drafts = React.useRef(new Map<string, Draft>());
+  const [confirming, setConfirming] = React.useState<string[] | null>(null);
   const r = state.review;
   const open = state.layout === "v3" && !!r?.flagId;
-  React.useEffect(() => { if (!open) drafts.current.clear(); }, [open]);
+  React.useEffect(() => { if (!open) { drafts.current.clear(); setConfirming(null); } }, [open]);
   if (!open) return null;
   const flag = state.flags.find((f) => f.id === r!.flagId)!;
   const matter = matterById(state, flag.matterId);
   const policy = policyOf(state.policies, flag.policyCode);
   const ids = r!.ids ?? [flag.id];
+  const close = () => dispatch({ type: "review-close" });
+  // Explicit dismiss keeps a stray Escape from closing; this keeps a deliberate × from silently losing work.
+  const requestClose = () => {
+    const pending = [...drafts.current.entries()]
+      .filter(([id, d]) => d.touched && state.flags.find((f) => f.id === id)?.status === "Open")
+      .map(([id]) => { const f = state.flags.find((x) => x.id === id)!; return `${matterById(state, f.matterId).name} — ${policyOf(state.policies, f.policyCode).shortName}`; });
+    if (pending.length) setConfirming(pending); else close();
+  };
   return (
-    <WizardDialog title={`${matter.name} — ${policy.shortName}`}
-      nav={{ index: ids.indexOf(flag.id), total: ids.length, onNavigate: (d) => dispatch({ type: "review-move", dir: d === "next" ? 1 : -1 }) }}
-      onClose={() => dispatch({ type: "review-close" })}>
-      {flag.status === "Open"
-        ? <OpenItem key={`open-${flag.id}`} flag={flag} drafts={drafts.current} />
-        : <DecidedItem key={`done-${flag.id}`} flag={flag} />}
-    </WizardDialog>
+    <CloseCtx.Provider value={requestClose}>
+      <WizardDialog title={`${matter.name} — ${policy.shortName}`}
+        nav={{ index: ids.indexOf(flag.id), total: ids.length, noun: noun(flag), onNavigate: (d) => dispatch({ type: "review-move", dir: d === "next" ? 1 : -1 }) }}
+        onClose={requestClose}>
+        {flag.status === "Open"
+          ? <OpenItem key={`open-${flag.id}`} flag={flag} drafts={drafts.current} />
+          : <DecidedItem key={`done-${flag.id}`} flag={flag} />}
+        {confirming && (
+          // Nested, not beside: a sibling modal leaves this one aria-hidden after it closes (README finding 40).
+          <DiscardDialog
+            title="Discard what you haven't recorded?"
+            items={confirming}
+            body="You've made choices on these, but nothing has been recorded. Closing discards those choices; the items stay on your worklist."
+            keepLabel="Keep deciding" discardLabel="Discard and close"
+            onKeep={() => setConfirming(null)} onDiscard={() => { setConfirming(null); close(); }} />
+        )}
+      </WizardDialog>
+    </CloseCtx.Provider>
   );
 };
 
@@ -162,7 +190,9 @@ const OpenItem: React.FC<{ flag: Flag; drafts: Map<string, Draft> }> = ({ flag, 
     values: Object.fromEntries(plan.actions.map((a) => [a, defaultValues(ACTIONS[a], flag, matter)])),
   });
   React.useEffect(() => { drafts.set(flag.id, d); }, [d, drafts, flag.id]);
-  const gDismiss = useGate(flag.id, "dismiss", d.dismiss, []);
+  const dId = dismissIdOf(flag);
+  const gDismiss = useGate(flag.id, dId, d.dismiss, []);
+  const edit = (fn: (p: Draft) => Draft) => setD((p) => ({ ...fn(p), touched: true }));
 
   const steps = openSteps(flag, d);
   const cur = Math.max(0, steps.findIndex((x) => x.id === d.at));
@@ -173,25 +203,27 @@ const OpenItem: React.FC<{ flag: Flag; drafts: Map<string, Draft> }> = ({ flag, 
   const ctxFor = (a?: string) => ({ flag, matter, inquiry, nextInquiryId: nextInquiryId(state), values: a ? d.values[a] ?? {} : {} });
   const takenValues = taken.map((a) => ({ actionId: a, values: d.values[a] ?? {} }));
   const chosen = d.followOns.filter((f) => d.status[foKey(f)] !== "skipped");
-  const others = state.flags.filter((f) => f.status === "Open" && f.matterId === matter.id && f.id !== flag.id);
+  // Deciding one issue can answer another on the same matter; finishing one task never finishes another — Decide lane only.
+  const others = laneOf(flag) === "Do" ? [] : state.flags.filter((f) => f.status === "Open" && f.matterId === matter.id && f.id !== flag.id && laneOf(f) === "Decide");
   const also = d.also.filter((id) => others.some((o) => o.id === id));
   const drId = nextDecisionId(state);
-  const close = () => dispatch({ type: "review-close" });
+  const recordClass = recordClassOf(taken, chosen.length);
+  const close = React.useContext(CloseCtx);
 
   // Stepper: production semantics (earlier = completed, later = pending) plus "skipped" for a step you left out.
   const frame: FrameStep[] = steps.map((x, i) => ({
     id: x.id, label: x.label, state: i === cur ? "active" : i > cur ? "pending" : d.status[x.id] === "skipped" ? "skipped" : "done",
   }));
 
-  const advance = (mark?: Mark) => setD((p) => {
+  const advance = (mark?: Mark) => (mark ? edit : setD)((p) => {
     const status = mark ? { ...p.status, [step.id]: mark } : p.status;
     const next = openSteps(flag, { ...p, status }); // taking a step can take a later one out of play
     const i = next.findIndex((x) => x.id === step.id);
     return { ...p, status, at: next[Math.min(i + 1, next.length - 1)].id };
   });
   const back = () => setD((p) => ({ ...p, at: steps[cur - 1].id }));
-  const setValues = (key: string, v: Record<string, string>) => setD((p) => ({ ...p, values: { ...p.values, [key]: v } }));
-  const toggleFollowOn = (id: string) => setD((p) => {
+  const setValues = (key: string, v: Record<string, string>) => edit((p) => ({ ...p, values: { ...p.values, [key]: v } }));
+  const toggleFollowOn = (id: string) => edit((p) => {
     const on = p.followOns.includes(id);
     const key = foKey(id);
     const status = { ...p.status };
@@ -207,7 +239,7 @@ const OpenItem: React.FC<{ flag: Flag; drafts: Map<string, Draft> }> = ({ flag, 
   const isLast = step.kind === "confirm";
   const canAdvance = step.kind === "action" ? isValid(ACTIONS[step.ref!], d.values[step.ref!] ?? {})
     : step.kind === "followOn" ? paramsValid(FOLLOW_ONS[step.ref!].params, d.values[step.id] ?? {})
-    : step.kind === "confirm" ? acting || isValid(ACTIONS.dismiss, d.dismiss)
+    : step.kind === "confirm" ? acting || isValid(ACTIONS[dId], d.dismiss)
     : true;
 
   const record = () => dispatch({
@@ -281,9 +313,9 @@ const OpenItem: React.FC<{ flag: Flag; drafts: Map<string, Draft> }> = ({ flag, 
     ];
     const preview: DecisionRecord = {
       id: drId, at: state.clock, matterId: matter.id, flagIds: acting ? [flag.id, ...also] : [flag.id],
-      kind: acting ? "Authorized" : "Dismissed", proposed: acting ? taken.map((a) => ACTIONS[a].label).join(" + ") : "Dismiss flag",
+      kind: acting ? "Authorized" : "Dismissed", recordClass, proposed: acting ? taken.map((a) => ACTIONS[a].label).join(" + ") : "Dismiss",
       because: plainSentence(flag), policyCode: flag.policyCode, policyVersion: flag.policyVersion,
-      gate: acting ? strongestGate(taken) : ACTIONS.dismiss.gate, decidedBy: ME.name, role: ME.role,
+      gate: acting ? strongestGate(taken) : ACTIONS[dId].gate, decidedBy: ME.name, role: ME.role,
       outcome: "Written when you record",
       reason: !acting && d.dismiss.reason ? d.dismiss.reason + (d.dismiss.note ? ` — ${d.dismiss.note}` : "") : undefined,
       actionRef: acting ? taken[0] : null, factSnapshot: factSnapshot(flag),
@@ -299,13 +331,15 @@ const OpenItem: React.FC<{ flag: Flag; drafts: Map<string, Draft> }> = ({ flag, 
         <StepSummary rows={rows} />
         {acting ? (
           <>
-            <Caption1 className={s.muted}>Closes this issue{also.length ? ` and ${also.length} other on this matter` : ""} as acted on. You confirm as {ME.name}.</Caption1>
-            <AlsoResolves others={others} also={also} setAlso={(v) => setD((p) => ({ ...p, also: v }))} plain />
+            <Caption1 className={s.muted}>Closes this {noun(flag)}{also.length ? ` and ${also.length} other on this matter` : ""} as acted on. You confirm as {ME.name}.</Caption1>
+            <Caption1 className={s.muted}>Recorded as <strong>{recordClass}</strong> — {RECORD_CLASS_TEXT[recordClass].split(" — ")[1]}
+              {recordClass === "Routine" ? " Adding a Next step makes it a Judgement." : ""}</Caption1>
+            <AlsoResolves others={others} also={also} setAlso={(v) => edit((p) => ({ ...p, also: v }))} plain />
           </>
         ) : (
           <>
             <div className={s.form}>
-              <Fields params={ACTIONS.dismiss.params} values={d.dismiss} onValues={(v) => setD((p) => ({ ...p, dismiss: v }))} />
+              <Fields params={ACTIONS[dId].params} values={d.dismiss} onValues={(v) => edit((p) => ({ ...p, dismiss: v }))} />
             </div>
             <Effects g={gDismiss} plain />
           </>
@@ -344,11 +378,13 @@ const FoundStep: React.FC<{ flag: Flag }> = ({ flag }) => {
   const age = daysBetween(flag.raisedAt, state.clock);
   const tested = flag.clauses.map((c) => flag.evidence.find((e) => e.id === c.witnessEvidenceId)).filter(Boolean) as Evidence[];
   const context = flag.evidence.filter((e) => !e.tests);
-  const otherOpen = state.flags.filter((f) => f.status === "Open" && f.matterId === matter.id && f.id !== flag.id);
+  const otherOpen = state.flags.filter((f) => f.status === "Open" && f.matterId === matter.id && f.id !== flag.id && laneOf(f) === laneOf(flag));
+  const n = noun(flag);
   return (
     <>
       <StepHead title="What was found"
-        sub={`${policy.shortName} · raised ${fmtDate(flag.raisedAt)} · ${age} ${age === 1 ? "day" : "days"} open${flag.subject.kind !== "Matter" ? ` · about ${flag.subject.label}` : ""}`} />
+        sub={`${policy.shortName} · raised ${fmtDate(flag.raisedAt)} · ${age} ${age === 1 ? "day" : "days"} open${flag.subject.kind === "Inquiry" ? ` · about ${flag.subject.label}`
+          : flag.subject.kind !== "Matter" ? ` · about ${flag.subject.kind.toLowerCase()} ${flag.subject.id}` : ""}`} />
       <div className={s.claim}>
         <SeverityIcon severity={flag.severity} />
         <Text size={400} weight="semibold">{plainSentence(flag)}</Text>
@@ -363,7 +399,7 @@ const FoundStep: React.FC<{ flag: Flag }> = ({ flag }) => {
       </Disclosure>
       {otherOpen.length > 0 && (
         <Caption1 className={s.muted}>
-          {matter.name} has {otherOpen.length} other open {otherOpen.length === 1 ? "issue" : "issues"} — {otherOpen.map((f) => `“${f.headline.map((h) => h.text).join("")}”`).join(", ")}.
+          {matter.name} has {otherOpen.length} other open {otherOpen.length === 1 ? n : `${n}s`} — {otherOpen.map((f) => `“${f.headline.map((h) => h.text).join("")}”`).join(", ")}.
           {" "}You can resolve {otherOpen.length === 1 ? "it" : "them"} with this decision on the Confirm step.
         </Caption1>
       )}
@@ -379,10 +415,11 @@ export const StatusBar = React.forwardRef<HTMLDivElement, { flag: Flag; dr?: Dec
     let intent: "success" | "info" = "info";
     let title = "";
     let body = "";
-    const by = dr ? ` · ${dr.id} · ${dr.decidedBy}, ${when(dr.at)}` : "";
+    const by = dr ? ` · ${dr.id} · ${dr.recordClass} · ${dr.decidedBy}, ${when(dr.at)}` : "";
+    const n = noun(flag);
     switch (flag.status) {
       case "Acted":
-        intent = "success"; title = justRecorded ? "Recorded" : "Decided"; body = `${dr?.proposed ?? "Acted on"}${by}`; break;
+        intent = "success"; title = justRecorded ? "Recorded" : dr?.recordClass === "Routine" ? "Done" : "Decided"; body = `${dr?.proposed ?? "Acted on"}${by}`; break;
       case "Dismissed":
         intent = justRecorded ? "success" : "info"; title = justRecorded ? "Dismissal recorded" : "Dismissed"; body = `“${dr?.reason ?? "no reason recorded"}”${by}`; break;
       case "ConditionCleared":
@@ -392,7 +429,7 @@ export const StatusBar = React.forwardRef<HTMLDivElement, { flag: Flag; dr?: Dec
       case "PolicyRetired":
         title = "Closed — rule retired"; body = `${flag.closedBy}, ${when(flag.closedAt)}. Nothing was decided about this matter.`; break;
     }
-    if (justRecorded) body += openLeft ? ` · ${openLeft} open ${openLeft === 1 ? "issue" : "issues"} left in this review` : " · that was the last open issue in this review";
+    if (justRecorded) body += openLeft ? ` · ${openLeft} open ${openLeft === 1 ? n : `${n}s`} left in this review` : ` · that was the last open ${n} in this review`;
     return (
       <MessageBar ref={ref} intent={intent} layout="multiline" tabIndex={-1} aria-live="polite">
         <MessageBarBody>
@@ -429,7 +466,7 @@ const DecidedItem: React.FC<{ flag: Flag }> = ({ flag }) => {
   const justRecorded = !!dr && state.review?.recorded?.drId === dr.id;
   const barRef = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => { if (justRecorded) barRef.current?.focus(); }, [justRecorded]);
-  const close = () => dispatch({ type: "review-close" });
+  const close = React.useContext(CloseCtx);
   const frame: FrameStep[] = steps.map((x, j) => ({ id: x.id, label: x.label, state: j === cur ? "active" : x.mark }));
 
   let body: React.ReactNode = null;
@@ -510,7 +547,7 @@ const DecidedItem: React.FC<{ flag: Flag }> = ({ flag }) => {
   const primary = cur < last
     ? <Button appearance="primary" onClick={() => setCur(cur + 1)}>Next</Button>
     : nextOpen
-      ? <Button appearance="primary" onClick={() => dispatch({ type: "review-go", flagId: nextOpen })}>Next open issue</Button>
+      ? <Button appearance="primary" onClick={() => dispatch({ type: "review-go", flagId: nextOpen })}>Next open {noun(flag)}</Button>
       : <Button appearance="primary" onClick={close}>Done</Button>;
 
   return (
