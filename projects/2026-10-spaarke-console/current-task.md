@@ -1,6 +1,6 @@
 # Current Task State — Spaarke Console prototype (2026-10)
 
-> **Last Updated**: 2026-10-05 (v4 built after the owner's round-3 review — **not yet committed**).
+> **Last Updated**: 2026-10-05 (checkpoint before /compact). **v4 committed (`ae1cc9f`) and pushed**; HANDOFF pinned to it.
 > **Recovery**: read **Quick Recovery**, then [`HANDOFF.md`](HANDOFF.md) (the UI contract), then
 > [`README.md`](README.md) (the design log: v4 section first, then v3, v2, then findings 1–40).
 
@@ -13,11 +13,11 @@
 | **What** | Mode 1 UX prototype of the **Spaarke Console** (Assistant · Workspace · Context) for the ontology platform: worklist of rule-raised issues, the **decision wizard**, Decision Record |
 | **Phase** | Design iteration. **v4** (v3's wizard + Do lane, record class, discard check, Email Review in the wizard pattern, Ontology admin, host → `WizardShell`) is the candidate contract; **owner review of v4 pending** |
 | **Work here** | **`c:\code_files\spaarke-prototype-wt-spaarke-console\projects\2026-10-spaarke-console`** — a git worktree |
-| **Branch** | `feature/2026-10-spaarke-console`, tracking `origin/feature/2026-10-spaarke-console` (github.com/spaarke-dev/spaarke-prototype). Pushed: v3 content `0cc1548`, checkpoint `80ae831`. **v4 is uncommitted in the working tree**; HANDOFF reads `pinned commit (set on commit)`. No PR (not requested) |
+| **Branch** | `feature/2026-10-spaarke-console`, tracking `origin/feature/2026-10-spaarke-console` (github.com/spaarke-dev/spaarke-prototype). **v4 content `ae1cc9f`** (what HANDOFF pins), then this checkpoint commit. Earlier: v3 `0cc1548` + `80ae831`, v2.1 `b4af4e1`. Working tree clean after push. No PR (not requested) |
 | **Run** | `npm install` (done) → `npm run dev` → http://localhost:5176 (the dev server does **not** survive the restart — start it again) |
 | **Verify** | `npm run build` (clean) · `node scripts/walk-v4.cjs screenshots/v4` (17 steps) · `walk-wizard.cjs` (14, Decide lane) · `walk-v2.cjs` (13) · `walk-filters.cjs` (7). Last run 2026-10-05: all pass, **0 console errors** |
 | **Status** | In progress, no blockers |
-| **Next action** | Owner review of v4 (README → *Five-minute walkthrough (v4)*). When they approve a commit: commit the content, then a second commit setting HANDOFF's pinned commit, then push — the ontology project is waiting on that pin. Decisions to raise: `WizardShell` (HANDOFF §4.1), admin in the Console vs MDA (finding 31), spec gaps (findings 27, 29, 30, 32, 33, 37, 39) |
+| **Next action** | `npm run dev` (dev server may not be running), then owner review of v4 (README → *Five-minute walkthrough (v4)*). Owner is telling the ontology project to use HANDOFF @ `ae1cc9f`. Open owner decisions: `WizardShell` host (HANDOFF §4.1), rule authoring in the Console vs MDA (finding 31), spec gaps for the ontology project (findings 27, 29, 30, 32, 33, 37, 39), routing the Email Review suggestions (HANDOFF §7) to email-communication-intelligence-r3 |
 
 ### ⚠️ Things that will bite a fresh session
 
@@ -56,7 +56,7 @@
 15. **Record ids shifted**: seed DR-0107 is the Do-lane routine completion, so the first record in a session is
     **DR-0108** (`walk-wizard`, `walk-v2` updated).
 
-### Files added / modified in the v4 session (uncommitted)
+### Files added / modified in the v4 session (committed in `ae1cc9f`)
 
 - **New**: `src/workspace/WorklistV3.tsx` (lanes) · `src/email/EmailReviewView.tsx`, `EmailWizard.tsx` · `src/admin/AdminView.tsx`,
   `RulesAdmin.tsx`, `RuleWizard.tsx`, `catalog.ts` · `scripts/walk-v4.cjs` · `screenshots/v4/` (39)
@@ -146,7 +146,7 @@ owner; don't edit `design.md` from here**:
 
 | Item | Notes |
 |---|---|
-| **Owner review of v4** | First thing to ask for. Then commit + pin + push (the ontology project waits on the pin) |
+| **Owner review of v4** | First thing to ask for. v4 is committed and pinned (`ae1cc9f`) |
 | `design.md` updates (ontology project) | Pointer path + version, D-2 for findings 18/21, criterion-7 wording — see *The ontology project*. Owner's call |
 | Host: `WizardShell` (+ re-base on SprkModal) | HANDOFF §4.1 — confirm with the owner |
 | Admin in the Console, not the MDA | Finding 31 — revisits D-3. Owner decision |

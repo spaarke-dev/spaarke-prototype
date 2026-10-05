@@ -10,7 +10,7 @@
 > **Email Review** redesigned in the same wizard pattern (§7), **Ontology admin** (§8), and a switch of wizard host to
 > **`WizardShell`** (§4.1). v2 and v1 are superseded; both remain in the app only for comparison (**Prototype → Layout**).
 > **Sign-off**: ⏳ pending owner review of v4. **Decided by the owner in round 3**: explicit dismiss (§1.1).
-> **Source**: `github.com/spaarke-dev/spaarke-prototype` · `projects/2026-10-spaarke-console/` · branch `feature/2026-10-spaarke-console` · pinned commit **`(set on commit)`**
+> **Source**: `github.com/spaarke-dev/spaarke-prototype` · `projects/2026-10-spaarke-console/` · branch `feature/2026-10-spaarke-console` · pinned commit **`ae1cc9f`**
 
 ---
 
